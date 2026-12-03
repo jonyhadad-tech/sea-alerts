@@ -19,7 +19,7 @@ jobs:
       - run: python sea_alerts.py
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
-          IMS_TOKEN: ${{ secrets.IMS_TOKEN }}
+          IMS_TOKEN: ${{ secrets.IMSTOKEN }}
       - name: Save calendar and state
         run: |
           git config user.name "sea-alerts-bot"
