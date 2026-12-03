@@ -82,24 +82,40 @@ def model_forecasts(lat, lon, models, start, end, tz) -> dict[str, dict[str, flo
     return out
 
 
-METHOD = "mean-variance"
+METHOD = "hedged-v2"
+KITE_KN = 17
 
 
 def fit(pairs: list[tuple[float, float]], min_n: int = 48):
-    """Mean-variance scaling: match the forecast's mean and spread to the observations.
+    """Linear correction obs ≈ a·fc + b, tuned for windy hours.
 
-    A least-squares fit would shrink strong-wind forecasts toward the average (regression
-    dilution) and hide exactly the windy days we alert on; matching spread keeps the extremes.
+    Least squares shrinks strong forecasts (noise in the forecast), matching spread inflates
+    them (noise in the 10-min observations). The truth sits between, so a is their geometric
+    mean, clamped to [0.8, 1.4]. Calm hours (< 6 kn both) are left out: they dominate and
+    say nothing about wind days. Weights come from the error on windy hours (obs ≥ 12 kn).
     """
+    pairs = [(x, y) for x, y in pairs if max(x, y) >= 6]
     if len(pairs) < min_n:
         return None
     xs, ys = [p[0] for p in pairs], [p[1] for p in pairs]
-    sx, sy = statistics.pstdev(xs), statistics.pstdev(ys)
-    a = min(1.6, max(0.7, sy / sx)) if sx else 1.0
-    b = statistics.fmean(ys) - a * statistics.fmean(xs)
-    mae_raw = statistics.fmean(abs(y - x) for x, y in pairs)
-    mae = statistics.fmean(abs(y - (a * x + b)) for x, y in pairs)
-    return {"a": round(a, 3), "b": round(b, 2), "mae_raw": round(mae_raw, 2), "mae": round(mae, 2), "n": len(pairs)}
+    mx, my = statistics.fmean(xs), statistics.fmean(ys)
+    sxx = sum((x - mx) ** 2 for x in xs)
+    if not sxx:
+        return None
+    a_ls = max(0.3, sum((x - mx) * (y - my) for x, y in pairs) / sxx)
+    a_mv = statistics.pstdev(ys) / statistics.pstdev(xs)
+    a = min(1.4, max(0.8, math.sqrt(a_ls * a_mv)))
+    b = my - a * mx
+    fixed = [(a * x + b, y) for x, y in pairs]
+    windy = [(f, y) for f, y in fixed if y >= 12] or fixed
+    kite = [f >= KITE_KN for f, y in fixed if y >= KITE_KN]
+    alarms = [y >= KITE_KN - 2 for f, y in fixed if f >= KITE_KN]
+    return {"a": round(a, 3), "b": round(b, 2),
+            "mae_raw": round(statistics.fmean(abs(y - x) for x, y in pairs), 2),
+            "mae": round(statistics.fmean(abs(y - f) for f, y in fixed), 2),
+            "mae_windy": round(statistics.fmean(abs(y - f) for f, y in windy), 2),
+            "kite_hits": f"{sum(kite)}/{len(kite)}", "kite_alarms_ok": f"{sum(alarms)}/{len(alarms)}",
+            "n": len(pairs)}
 
 
 def calibrate(cfg: dict, token: str, out_path: Path, today: datetime | None = None) -> dict:
@@ -126,7 +142,7 @@ def calibrate(cfg: dict, token: str, out_path: Path, today: datetime | None = No
                     pairs[m].append((f, obs[k]))
     result = {m: r for m in models if (r := fit(pairs[m]))}
     if result:  # weight ~ 1/MAE², normalised to mean 1
-        inv = {m: 1 / max(r["mae"], 0.5) ** 2 for m, r in result.items()}
+        inv = {m: 1 / max(r["mae_windy"], 0.5) ** 2 for m, r in result.items()}
         mean = statistics.fmean(inv.values())
         for m in result:
             result[m]["w"] = round(inv[m] / mean, 2)
@@ -137,8 +153,9 @@ def calibrate(cfg: dict, token: str, out_path: Path, today: datetime | None = No
 
 
 def summary(calib: dict) -> str:
-    lines = ["📊 דוח דיוק שבועי (מול תחנות IMS)"]
-    for m, r in sorted(calib["models"].items(), key=lambda kv: kv[1]["mae"]):
-        lines.append(f"{m}: טעות {r['mae_raw']:.1f}→{r['mae']:.1f} קשר אחרי תיקון · משקל {r['w']}")
+    lines = ["📊 דוח דיוק (מול תחנות IMS, 30 יום)"]
+    for m, r in sorted(calib["models"].items(), key=lambda kv: kv[1]["mae_windy"]):
+        lines.append(f"{m}: טעות בימי רוח {r['mae_windy']:.1f} קשר · זיהה שעות 17+: {r['kite_hits']}"
+                     f" · התראות נכונות: {r['kite_alarms_ok']} · משקל {r['w']}")
     lines.append("תחנות: " + ", ".join(f"{s['station']} ({s['km']} ק\"מ)" for s in calib["stations"]))
     return "\n".join(lines)
