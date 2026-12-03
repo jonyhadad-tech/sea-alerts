@@ -25,7 +25,7 @@ LOCAL = ZoneInfo("Asia/Jerusalem")
 
 def _json(url: str, headers: dict | None = None) -> dict | list:
     req = urllib.request.Request(url, headers=headers or {})
-    with urllib.request.urlopen(req, timeout=60) as r:
+    with urllib.request.urlopen(req, timeout=45) as r:
         return json.load(r)
 
 
@@ -82,40 +82,31 @@ def model_forecasts(lat, lon, models, start, end, tz) -> dict[str, dict[str, flo
     return out
 
 
-METHOD = "hedged-v2"
+METHOD = "windy-bias-v3"
 KITE_KN = 17
+WINDY_KN = 10
 
 
-def fit(pairs: list[tuple[float, float]], min_n: int = 48):
-    """Linear correction obs ≈ a·fc + b, tuned for windy hours.
+def fit(pairs: list[tuple[float, float]], min_n: int = 30):
+    """Per-model offset learned on windy hours only: obs ≈ forecast + b.
 
-    Least squares shrinks strong forecasts (noise in the forecast), matching spread inflates
-    them (noise in the 10-min observations). The truth sits between, so a is their geometric
-    mean, clamped to [0.8, 1.4]. Calm hours (< 6 kn both) are left out: they dominate and
-    say nothing about wind days. Weights come from the error on windy hours (obs ≥ 12 kn).
+    Calm hours dominate any month and pulled earlier fits toward shrinking strong winds,
+    which hid every 17+ kn hour. We only alert on wind, so the correction is learned where
+    it matters (forecast or observation ≥ 10 kn), as a robust median offset with no scaling.
     """
-    pairs = [(x, y) for x, y in pairs if max(x, y) >= 6]
-    if len(pairs) < min_n:
+    windy = [(x, y) for x, y in pairs if max(x, y) >= WINDY_KN]
+    if len(windy) < min_n:
         return None
-    xs, ys = [p[0] for p in pairs], [p[1] for p in pairs]
-    mx, my = statistics.fmean(xs), statistics.fmean(ys)
-    sxx = sum((x - mx) ** 2 for x in xs)
-    if not sxx:
-        return None
-    a_ls = max(0.3, sum((x - mx) * (y - my) for x, y in pairs) / sxx)
-    a_mv = statistics.pstdev(ys) / statistics.pstdev(xs)
-    a = min(1.4, max(0.8, math.sqrt(a_ls * a_mv)))
-    b = my - a * mx
-    fixed = [(a * x + b, y) for x, y in pairs]
-    windy = [(f, y) for f, y in fixed if y >= 12] or fixed
+    b = statistics.median(y - x for x, y in windy)
+    fixed = [(x + b, y) for x, y in windy]
     kite = [f >= KITE_KN for f, y in fixed if y >= KITE_KN]
     alarms = [y >= KITE_KN - 2 for f, y in fixed if f >= KITE_KN]
-    return {"a": round(a, 3), "b": round(b, 2),
-            "mae_raw": round(statistics.fmean(abs(y - x) for x, y in pairs), 2),
+    return {"a": 1.0, "b": round(b, 2),
+            "mae_raw": round(statistics.fmean(abs(y - x) for x, y in windy), 2),
             "mae": round(statistics.fmean(abs(y - f) for f, y in fixed), 2),
-            "mae_windy": round(statistics.fmean(abs(y - f) for f, y in windy), 2),
+            "mae_windy": round(statistics.fmean(abs(y - f) for f, y in fixed), 2),
             "kite_hits": f"{sum(kite)}/{len(kite)}", "kite_alarms_ok": f"{sum(alarms)}/{len(alarms)}",
-            "n": len(pairs)}
+            "n": len(windy)}
 
 
 def calibrate(cfg: dict, token: str, out_path: Path, today: datetime | None = None) -> dict:
