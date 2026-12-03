@@ -59,6 +59,17 @@ def median(values) -> float | None:
     return statistics.median(v) if v else None
 
 
+QUANTILE = 0.5
+
+
+def consensus(values) -> float | None:
+    """Nearest-rank quantile across models (QUANTILE from config; 0.5 = median)."""
+    v = sorted(x for x in values if x is not None)
+    if not v:
+        return None
+    return v[max(0, math.ceil(len(v) * QUANTILE) - 1)]
+
+
 def circular_mean(degs) -> float | None:
     v = [math.radians(d) for d in degs if d is not None]
     if not v:
@@ -91,7 +102,7 @@ class Hour:
     wind_med: float | None = field(init=False)
 
     def __post_init__(self):
-        self.wind_med = median(self.wind.values())
+        self.wind_med = consensus(self.wind.values())
 
 
 def build_hours(weather: dict, marine: dict, cfg: dict) -> list[Hour]:
@@ -199,6 +210,7 @@ class Window:
     spot: str = ""
     extreme_kn: float | None = None
     offshore: bool = False
+    early: bool = False
 
     @property
     def status(self) -> str:
@@ -220,6 +232,8 @@ class Window:
             flags += " · ⚠️ קיצוני"
         if self.offshore:
             flags += " · offshore"
+        if self.early:
+            flags += " · מוקדם"
         return f"{self.label} · {self.spot} · {' · '.join(parts)} · {conf}{flags}"
 
 
@@ -241,7 +255,8 @@ def find_windows(hours, act_id, a, spot, cfg, sun, now) -> list[Window]:
             hs = [hours[i] for i, _ in run]
             windows.append(Window(act_id, a["label"], hs[0].t, hs[-1].t + timedelta(hours=1), hs,
                                   sum(s for _, s in run) / len(run), spot["name"], a.get("extreme_kn"),
-                                  "forbid_offshore" in a and any(is_offshore(h.direction, spot["shore_facing_deg"]) for h in hs)))
+                                  "forbid_offshore" in a and any(is_offshore(h.direction, spot["shore_facing_deg"]) for h in hs),
+                                  hs[0].t > now + timedelta(days=cfg.get("confident_days", cfg["horizon_days"]))))
         run.clear()
 
     for i, h in enumerate(hours):
@@ -322,8 +337,9 @@ def notify(text: str):
 # ---------- main ----------
 
 def run(cfg: dict, fetcher=fetch, now: datetime | None = None, out_dir: Path = ROOT) -> list[Window]:
-    global CONF_GOOD
+    global CONF_GOOD, QUANTILE
     CONF_GOOD = cfg["confidence"]["good"]
+    QUANTILE = cfg.get("consensus_quantile", 0.5)
     now = now or datetime.now(ZoneInfo(cfg["timezone"])).replace(tzinfo=None)
     state_path = out_dir / "state.json"
     state = json.loads(state_path.read_text()) if state_path.exists() else {}
