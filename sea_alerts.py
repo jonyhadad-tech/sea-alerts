@@ -128,7 +128,7 @@ def build_hours(weather: dict, marine: dict, cfg: dict) -> list[Hour]:
         hours.append(Hour(
             t=datetime.fromisoformat(ts),
             wind={m: s[i] for m, s in wind.items()},
-            gust=median(col(gust, i)),
+            gust=consensus(col(gust, i)),
             direction=circular_mean(col(wdir, i)),
             rain=median(col(rain, i)),
             thunder_models=sum(1 for c in col(code, i) if c in THUNDER_CODES),
