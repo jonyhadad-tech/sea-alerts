@@ -2,6 +2,7 @@ name: forecast
 on:
   schedule:
     - cron: "17 */3 * * *"   # every 3 hours
+    - cron: "41 4 * * *"     # morning digest (06:41 winter / 07:41 summer, Israel)
   workflow_dispatch:          # manual run button
 
 permissions:
