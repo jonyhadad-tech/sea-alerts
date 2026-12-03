@@ -64,8 +64,16 @@ activities:
     max_rain_mm_h: 4
     block_thunder: true
 
+  boat_fishing:
+    label: "🎣 דייג"
+    hours: {before_sunrise_h: 4, after_sunset_h: 4}
+    min_hours: 2
+    wind_max_kn: 14            # calm up to light-moderate, any direction (drift is fine)
+    wave_max_m: 1.0
+    max_rain_mm_h: 4
+    block_thunder: true
   spearfishing:
-    label: "🤿 דייג בצלילה"
+    label: "🤿 צלילה"
     hours: daylight
     min_hours: 2
     wind_max_kn: 8
@@ -77,11 +85,3 @@ activities:
     max_rain_mm_h: 2
     block_thunder: true
 
-  boat_fishing:
-    label: "🎣 דייג מסירה"
-    hours: {before_sunrise_h: 4, after_sunset_h: 4}
-    min_hours: 2
-    wind_max_kn: 14            # calm up to light-moderate, any direction (drift is fine)
-    wave_max_m: 1.0
-    max_rain_mm_h: 4
-    block_thunder: true
