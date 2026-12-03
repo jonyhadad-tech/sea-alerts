@@ -373,7 +373,8 @@ def load_calibration(cfg: dict, out_dir: Path, now: datetime):
     path = out_dir / "calibration.json"
     token = os.environ.get("IMS_TOKEN")
     calib = json.loads(path.read_text()) if path.exists() else None
-    stale = not calib or datetime.fromisoformat(calib["updated"]) < now - timedelta(hours=20)
+    stale = (not calib or calib.get("method") != "mean-variance"
+             or datetime.fromisoformat(calib["updated"]) < now - timedelta(hours=20))
     if token and "calibration" in cfg and stale:
         try:
             import calibrate

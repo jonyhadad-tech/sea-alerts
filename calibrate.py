@@ -82,16 +82,21 @@ def model_forecasts(lat, lon, models, start, end, tz) -> dict[str, dict[str, flo
     return out
 
 
+METHOD = "mean-variance"
+
+
 def fit(pairs: list[tuple[float, float]], min_n: int = 48):
-    """Least-squares obs = a*fc + b, a clamped to [0.5, 2]. Returns dict or None."""
+    """Mean-variance scaling: match the forecast's mean and spread to the observations.
+
+    A least-squares fit would shrink strong-wind forecasts toward the average (regression
+    dilution) and hide exactly the windy days we alert on; matching spread keeps the extremes.
+    """
     if len(pairs) < min_n:
         return None
     xs, ys = [p[0] for p in pairs], [p[1] for p in pairs]
-    mx, my = statistics.fmean(xs), statistics.fmean(ys)
-    sxx = sum((x - mx) ** 2 for x in xs)
-    a = sum((x - mx) * (y - my) for x, y in pairs) / sxx if sxx else 1.0
-    a = min(2.0, max(0.5, a))
-    b = my - a * mx
+    sx, sy = statistics.pstdev(xs), statistics.pstdev(ys)
+    a = min(1.6, max(0.7, sy / sx)) if sx else 1.0
+    b = statistics.fmean(ys) - a * statistics.fmean(xs)
     mae_raw = statistics.fmean(abs(y - x) for x, y in pairs)
     mae = statistics.fmean(abs(y - (a * x + b)) for x, y in pairs)
     return {"a": round(a, 3), "b": round(b, 2), "mae_raw": round(mae_raw, 2), "mae": round(mae, 2), "n": len(pairs)}
@@ -125,7 +130,7 @@ def calibrate(cfg: dict, token: str, out_path: Path, today: datetime | None = No
         mean = statistics.fmean(inv.values())
         for m in result:
             result[m]["w"] = round(inv[m] / mean, 2)
-    calib = {"updated": today.isoformat(timespec="minutes"), "period": [f"{start:%Y-%m-%d}", f"{end:%Y-%m-%d}"],
+    calib = {"method": METHOD, "updated": today.isoformat(timespec="minutes"), "period": [f"{start:%Y-%m-%d}", f"{end:%Y-%m-%d}"],
              "stations": used, "models": result}
     out_path.write_text(json.dumps(calib, ensure_ascii=False, indent=1))
     return calib
