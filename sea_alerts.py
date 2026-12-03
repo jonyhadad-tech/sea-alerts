@@ -60,14 +60,30 @@ def median(values) -> float | None:
 
 
 QUANTILE = 0.5
+CALIB: dict[str, dict] = {}   # model -> {"a", "b", "w"} learned from live stations
+
+
+def correct(model: str, v: float | None) -> float | None:
+    c = CALIB.get(model)
+    return v if v is None or not c else max(0.0, c["a"] * v + c["b"])
+
+
+def weight(model: str) -> float:
+    return CALIB.get(model, {}).get("w", 1.0)
 
 
 def consensus(values) -> float | None:
-    """Nearest-rank quantile across models (QUANTILE from config; 0.5 = median)."""
-    v = sorted(x for x in values if x is not None)
-    if not v:
+    """Weighted quantile across models. `values` is {model: v} or a plain list (equal weights)."""
+    items = values.items() if isinstance(values, dict) else ((None, v) for v in values)
+    pairs = sorted((v, weight(m) if m else 1.0) for m, v in items if v is not None)
+    if not pairs:
         return None
-    return v[max(0, math.ceil(len(v) * QUANTILE) - 1)]
+    total, acc = sum(w for _, w in pairs), 0.0
+    for v, w in pairs:
+        acc += w
+        if acc >= QUANTILE * total - 1e-9:
+            return v
+    return pairs[-1][0]
 
 
 def circular_mean(degs) -> float | None:
@@ -100,9 +116,10 @@ class Hour:
     swell: float | None
     swell_period: float | None
     wind_med: float | None = field(init=False)
+    point: str = ""
 
     def __post_init__(self):
-        self.wind_med = consensus(self.wind.values())
+        self.wind_med = consensus(self.wind)
 
 
 def build_hours(weather: dict, marine: dict, cfg: dict) -> list[Hour]:
@@ -127,8 +144,8 @@ def build_hours(weather: dict, marine: dict, cfg: dict) -> list[Hour]:
         mcol = (lambda s: col(s, j)) if j is not None else (lambda s: [])
         hours.append(Hour(
             t=datetime.fromisoformat(ts),
-            wind={m: s[i] for m, s in wind.items()},
-            gust=consensus(col(gust, i)),
+            wind={m: correct(m, s[i]) for m, s in wind.items()},
+            gust=consensus({m: correct(m, s[i]) for m, s in gust.items()}),
             direction=circular_mean(col(wdir, i)),
             rain=median(col(rain, i)),
             thunder_models=sum(1 for c in col(code, i) if c in THUNDER_CODES),
@@ -184,7 +201,10 @@ def score_hour(hours, idx, a, spot, cfg) -> float | None:
         return None
     if h.rain is not None and h.rain > a["max_rain_mm_h"]:
         return None
-    if a.get("forbid_offshore") and is_offshore(h.direction, spot["shore_facing_deg"]):
+    offshore = is_offshore(h.direction, spot["shore_facing_deg"])
+    if a.get("forbid_offshore") and offshore:
+        return None
+    if a.get("require_offshore") and not offshore:
         return None
     if "wave_max_m" in a and (h.wave is None or h.wave > a["wave_max_m"]):
         return None
@@ -192,8 +212,9 @@ def score_hour(hours, idx, a, spot, cfg) -> float | None:
         return None
     if not wind_ok(h.wind_med, a):
         return None
-    votes = [wind_ok(v, a) for v in h.wind.values() if v is not None]
-    share = sum(votes) / len(votes) if votes else 0
+    votes = [(wind_ok(v, a), weight(m)) for m, v in h.wind.items() if v is not None]
+    total = sum(w for _, w in votes)
+    share = sum(w for ok, w in votes if ok) / total if total else 0
     if h.thunder_models == 1:          # one model sees a storm -> lower confidence
         share = min(share, cfg["confidence"]["good"] - 0.01)
     return share if share >= cfg["confidence"]["maybe"] else None
@@ -255,7 +276,7 @@ def find_windows(hours, act_id, a, spot, cfg, sun, now) -> list[Window]:
             hs = [hours[i] for i, _ in run]
             windows.append(Window(act_id, a["label"], hs[0].t, hs[-1].t + timedelta(hours=1), hs,
                                   sum(s for _, s in run) / len(run), spot["name"], a.get("extreme_kn"),
-                                  "forbid_offshore" in a and any(is_offshore(h.direction, spot["shore_facing_deg"]) for h in hs),
+                                  ("forbid_offshore" in a or "require_offshore" in a) and any(is_offshore(h.direction, spot["shore_facing_deg"]) for h in hs),
                                   hs[0].t > now + timedelta(days=cfg.get("confident_days", cfg["horizon_days"]))))
         run.clear()
 
@@ -284,7 +305,8 @@ def details(w: Window) -> str:
     for h in w.hours:
         wave = f" · גל {h.wave:.1f}" if h.wave is not None else ""
         gust = f" (משבים {h.gust:.0f})" if h.gust is not None else ""
-        lines.append(f"{h.t:%H:%M} {h.wind_med:.0f}{gust} קשר {dir_name(h.direction)}{wave}")
+        where = f" · {h.point}" if h.point else ""
+        lines.append(f"{h.t:%H:%M} {h.wind_med:.0f}{gust} קשר {dir_name(h.direction)}{wave}{where}")
     return "\n".join(lines)
 
 
@@ -336,18 +358,54 @@ def notify(text: str):
 
 # ---------- main ----------
 
+def load_calibration(cfg: dict, out_dir: Path, now: datetime):
+    """Refresh calibration once a day when an IMS token exists; never break the forecast run."""
+    global CALIB, QUANTILE
+    path = out_dir / "calibration.json"
+    token = os.environ.get("IMS_TOKEN")
+    calib = json.loads(path.read_text()) if path.exists() else None
+    stale = not calib or datetime.fromisoformat(calib["updated"]) < now - timedelta(hours=20)
+    if token and "calibration" in cfg and stale:
+        try:
+            import calibrate
+            first_time = calib is None
+            calib = calibrate.calibrate(cfg, token, path, today=now)
+            print(calibrate.summary(calib))
+            if calib["models"] and (first_time or now.weekday() == 6):  # first result, then Sundays
+                notify(calibrate.summary(calib))
+        except Exception as e:  # noqa: BLE001
+            print(f"[calibration skipped] {e}")
+    CALIB = (calib or {}).get("models", {})
+    QUANTILE = cfg.get("calibrated_quantile", 0.5) if CALIB else cfg.get("consensus_quantile", 0.5)
+
+
+def spot_hours(spot: dict, cfg: dict, fetcher) -> tuple[list[Hour], dict]:
+    """For multi-point spots, keep the windiest point each hour (any good spot = a wind day)."""
+    points = spot.get("points") or [spot]
+    best, sun = None, None
+    for p in points:
+        weather, marine = fetcher({**spot, **p}, cfg)
+        hours = build_hours(weather, marine, cfg)
+        sun = sun or daylight_table(weather["daily"])
+        for h in hours:
+            h.point = p.get("name", "") if "points" in spot else ""
+        if best is None:
+            best = hours
+        else:
+            best = [b if (b.wind_med or -1) >= (h.wind_med or -1) else h for b, h in zip(best, hours)]
+    return best, sun
+
+
 def run(cfg: dict, fetcher=fetch, now: datetime | None = None, out_dir: Path = ROOT) -> list[Window]:
-    global CONF_GOOD, QUANTILE
+    global CONF_GOOD
     CONF_GOOD = cfg["confidence"]["good"]
-    QUANTILE = cfg.get("consensus_quantile", 0.5)
     now = now or datetime.now(ZoneInfo(cfg["timezone"])).replace(tzinfo=None)
+    load_calibration(cfg, out_dir, now)
     state_path = out_dir / "state.json"
     state = json.loads(state_path.read_text()) if state_path.exists() else {}
     all_windows = []
     for spot_id, spot in cfg["spots"].items():
-        weather, marine = fetcher(spot, cfg)
-        hours = build_hours(weather, marine, cfg)
-        sun = daylight_table(weather["daily"])
+        hours, sun = spot_hours(spot, cfg, fetcher)
         for act_id, a in cfg["activities"].items():
             if "activities" in spot and act_id not in spot["activities"]:
                 continue

@@ -2,27 +2,47 @@
 timezone: Asia/Jerusalem
 horizon_days: 7          # how far ahead to look
 confident_days: 3        # windows beyond this are tagged "מוקדם" (early heads-up)
-consensus_quantile: 0.75 # 0.5 = median. Coarse models under-read coastal wind, so lean high until station calibration exists
+consensus_quantile: 0.75 # before calibration: lean high, coarse models under-read coastal wind
+calibrated_quantile: 0.5 # after calibration: weighted median of bias-corrected models
+
+calibration:             # needs IMS_TOKEN secret; refreshed daily, report pushed on Sundays
+  days: 30
+  hours: [7, 17]
+  max_station_km: 15
+  points:
+    - {name: "ת\"א", lat: 32.09, lon: 34.77}
+    - {name: "הרצליה", lat: 32.19, lon: 34.80}
+    - {name: "בית ינאי", lat: 32.385, lon: 34.862}
 
 spots:
-  herzliya:
+  herzliya:                     # fishing spot
     name: "הרצליה/שפיים"
     lat: 32.19
     lon: 34.80
-    marine_lat: 32.19     # point slightly offshore for wave models
+    marine_lat: 32.19
     marine_lon: 34.77
-    shore_facing_deg: 270 # direction the beach faces (toward the sea)
+    shore_facing_deg: 270
+    activities: [spearfishing, boat_fishing]
 
-  maayan_zvi:
+  central_coast:                # kite: any of these windy = a wind day
+    name: "חוף המרכז"
+    shore_facing_deg: 270
+    activities: [kite]
+    points:
+      - {name: "ת\"א", lat: 32.09, lon: 34.77, marine_lat: 32.09, marine_lon: 34.75}
+      - {name: "הרצליה", lat: 32.19, lon: 34.80, marine_lat: 32.19, marine_lon: 34.77}
+      - {name: "בית ינאי", lat: 32.385, lon: 34.862, marine_lat: 32.385, marine_lon: 34.84}
+
+  maayan_zvi:                   # easterlies only (offshore, rescue on site)
     name: "מעיין צבי"
     lat: 32.577
     lon: 34.913
     marine_lat: 32.577
     marine_lon: 34.89
     shore_facing_deg: 270
-    activities: [kite]          # only kite is checked here
-    overrides:                  # easterlies are kited here, rescue on site
-      kite: {forbid_offshore: false}
+    activities: [kite]
+    overrides:
+      kite: {forbid_offshore: false, require_offshore: true}
 
 models:
   wind: [ecmwf_ifs025, icon_seamless, gfs_seamless, ukmo_seamless, meteofrance_seamless]
