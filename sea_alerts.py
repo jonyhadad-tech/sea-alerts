@@ -241,6 +241,17 @@ class Window:
     extreme_kn: float | None = None
     offshore: bool = False
     early: bool = False
+    good_kn: float | None = None    # below this (but above the alert floor) the day is "borderline"
+
+    @property
+    def borderline(self) -> bool:
+        winds = [h.wind_med for h in self.hours if h.wind_med is not None]
+        return bool(self.good_kn and winds and statistics.median(winds) < self.good_kn)
+
+    def tag(self) -> str:
+        if self.borderline:
+            return "🤏 גבולי"
+        return "✅" if self.status == "good" else "🤔 אולי"
 
     @property
     def status(self) -> str:
@@ -256,7 +267,7 @@ class Window:
         parts = [f"{rng(winds, 0)} קשר"]
         if waves:
             parts.append(f"גל {rng(waves, 1)} מ'")
-        conf = "ביטחון גבוה" if self.status == "good" else "אולי"
+        conf = "גבולי" if self.borderline else ("ביטחון גבוה" if self.status == "good" else "אולי")
         flags = ""
         if self.extreme_kn and max(winds) >= self.extreme_kn:
             flags += " · ⚠️ קיצוני"
@@ -279,13 +290,27 @@ def find_windows(hours, act_id, a, spot, cfg, sun, now) -> list[Window]:
     horizon = now + timedelta(days=cfg["horizon_days"])
     windows, run = [], []
 
+    def core(seg):
+        """If the run holds a proper (good_kn+) stretch long enough, keep just that best part."""
+        g = a.get("good_kn")
+        if not g:
+            return seg
+        best, cur = [], []
+        for item in seg:
+            cur = cur + [item] if (hours[item[0]].wind_med or 0) >= g else []
+            if len(cur) > len(best):
+                best = cur
+        return best if len(best) >= a["min_hours"] else seg
+
     def close():
         if len(run) >= a["min_hours"]:
-            hs = [hours[i] for i, _ in run]
+            seg = core(list(run))
+            hs = [hours[i] for i, _ in seg]
             windows.append(Window(act_id, a["label"], hs[0].t, hs[-1].t + timedelta(hours=1), hs,
-                                  sum(s for _, s in run) / len(run), spot["name"], a.get("extreme_kn"),
+                                  sum(sc for _, sc in seg) / len(seg), spot["name"], a.get("extreme_kn"),
                                   ("forbid_offshore" in a or "require_offshore" in a) and any(is_offshore(h.direction, spot["shore_facing_deg"]) for h in hs),
-                                  hs[0].t > now + timedelta(days=cfg.get("confident_days", cfg["horizon_days"]))))
+                                  hs[0].t > now + timedelta(days=cfg.get("confident_days", cfg["horizon_days"])),
+                                  a.get("good_kn")))
         run.clear()
 
     for i, h in enumerate(hours):
@@ -349,7 +374,7 @@ def digest_line(w: Window, is_new: bool) -> str:
         parts.append(f"גל {rng(waves, 1)} מ'")
     if w.activity == "kite" and len(SPOT_NAMES) > 1:
         parts.append(w.spot)
-    tags = ["✅" if w.status == "good" else "🤔 אולי"]
+    tags = [w.tag()]
     if w.extreme_kn and max(winds) >= w.extreme_kn:
         tags.append("⚠️ קיצוני")
     if w.offshore:
@@ -364,32 +389,37 @@ def best_per_day(windows: list[Window]) -> list[Window]:
     best: dict[tuple, Window] = {}
     for w in windows:
         k = (w.activity, w.start.date())
-        rank = (w.status == "good", len(w.hours), w.confidence)
+        rank = (not w.borderline, w.status == "good", len(w.hours), w.confidence)
         cur = best.get(k)
-        if cur is None or rank > (cur.status == "good", len(cur.hours), cur.confidence):
+        if cur is None or rank > (not cur.borderline, cur.status == "good", len(cur.hours), cur.confidence):
             best[k] = w
     return sorted(best.values(), key=lambda w: w.start)
 
 
-def digest(windows: list[Window], state: dict, activities: dict) -> str | None:
-    """One tidy message, grouped by sport, only when something changed since the last run."""
+def digest(windows: list[Window], state: dict, activities: dict, now: datetime, morning: bool) -> str | None:
+    """Grouped by sport, one line per day, next 7 days.
+
+    Sent every morning in full; during the day only when a day was added, upgraded or dropped.
+    """
     days = best_per_day(windows)
-    current = {f"{w.activity}:{w.start:%Y-%m-%d}": w.status for w in days}
-    new = {k for k, st in current.items() if state.get(k) != st}
-    gone = [k for k, st in state.items() if k not in current and st == "good"]
-    state.clear()
-    state.update(current)
-    if not new and not gone:
+    current = {f"{w.activity}:{w.start:%Y-%m-%d}": w.tag() for w in days}
+    prev = state.get("days", {})
+    new = {k for k, tg in current.items() if prev.get(k) != tg}
+    gone = [k for k, tg in prev.items() if k not in current and k.split(":")[1] >= f"{now:%Y-%m-%d}"]
+    state["days"] = current
+    if not morning and not new and not gone:
         return None
-    blocks = []
+    head = f"☀️ תחזית 7 ימים · {DAY_SHORT[now.weekday()]} {now:%d/%m}" if morning else "🔔 עדכון תחזית"
+    blocks = [head]
     for act_id, a in activities.items():
         mine = [w for w in days if w.activity == act_id]
-        lines = [digest_line(w, f"{w.activity}:{w.start:%Y-%m-%d}" in new) for w in mine] or ["אין ימים מתאימים השבוע"]
+        mark = (lambda w: not morning and f"{w.activity}:{w.start:%Y-%m-%d}" in new)
+        lines = [digest_line(w, mark(w)) for w in mine] or ["אין ימים מתאימים ב-7 הימים הקרובים"]
         blocks.append(a["label"] + "\n" + "\n".join(lines))
     for k in gone:
         act, d = k.split(":")
         dt = datetime.fromisoformat(d)
-        blocks.append(f"❌ בוטל: {activities[act]['label']} {DAY_SHORT[dt.weekday()]} {dt:%d/%m}")
+        blocks.append(f"❌ ירד מהתחזית: {activities[act]['label']} {DAY_SHORT[dt.weekday()]} {dt:%d/%m}")
     return "\n\n".join(blocks)
 
 
@@ -456,6 +486,8 @@ def run(cfg: dict, fetcher=fetch, now: datetime | None = None, out_dir: Path = R
     load_calibration(cfg, out_dir, now)
     state_path = out_dir / "state.json"
     state = json.loads(state_path.read_text()) if state_path.exists() else {}
+    if "days" not in state and "morning" not in state:   # older flat format
+        state = {}
     all_windows = []
     for spot_id, spot in cfg["spots"].items():
         hours, sun = spot_hours(spot, cfg, fetcher)
@@ -465,7 +497,11 @@ def run(cfg: dict, fetcher=fetch, now: datetime | None = None, out_dir: Path = R
             a = {**a, **spot.get("overrides", {}).get(act_id, {})}
             all_windows += find_windows(hours, act_id, a, spot, cfg, sun, now)
     write_ics(all_windows, out_dir / "calendar.ics")
-    msg = digest(all_windows, state, cfg["activities"])
+    morning_hour = cfg.get("morning_hour", 6)
+    morning = now.hour >= morning_hour and state.get("morning") != f"{now:%Y-%m-%d}"
+    if morning:
+        state["morning"] = f"{now:%Y-%m-%d}"
+    msg = digest(all_windows, state, cfg["activities"], now, morning)
     if msg:
         notify(msg)
     state_path.write_text(json.dumps(state, ensure_ascii=False, indent=1))

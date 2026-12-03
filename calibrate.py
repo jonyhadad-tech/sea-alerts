@@ -144,7 +144,7 @@ def calibrate(cfg: dict, token: str, out_path: Path, today: datetime | None = No
 
 
 def summary(calib: dict) -> str:
-    lines = ["📊 דוח דיוק (מול תחנות IMS, 30 יום)"]
+    lines = [f"📊 דוח דיוק (מול תחנות IMS, {calib['period'][0]} עד {calib['period'][1]})"]
     for m, r in sorted(calib["models"].items(), key=lambda kv: kv[1]["mae_windy"]):
         lines.append(f"{m}: טעות בימי רוח {r['mae_windy']:.1f} קשר · זיהה שעות 17+: {r['kite_hits']}"
                      f" · התראות נכונות: {r['kite_alarms_ok']} · משקל {r['w']}")
