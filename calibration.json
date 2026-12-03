@@ -1,6 +1,6 @@
 {
- "method": "mean-variance",
- "updated": "2026-12-03T14:55",
+ "method": "hedged-v2",
+ "updated": "2026-12-03T15:02",
  "period": [
   "2026-11-02",
   "2026-12-02"
@@ -23,44 +23,59 @@
  ],
  "models": {
   "ecmwf_ifs025": {
-   "a": 1.533,
-   "b": -0.98,
-   "mae_raw": 2.37,
-   "mae": 2.51,
-   "n": 660,
-   "w": 0.8
+   "a": 0.8,
+   "b": 3.71,
+   "mae_raw": 3.09,
+   "mae": 2.37,
+   "mae_windy": 5.43,
+   "kite_hits": "0/6",
+   "kite_alarms_ok": "0/0",
+   "n": 412,
+   "w": 0.64
   },
   "icon_seamless": {
-   "a": 1.599,
-   "b": 0.27,
-   "mae_raw": 2.9,
-   "mae": 2.19,
-   "n": 660,
-   "w": 1.05
+   "a": 0.945,
+   "b": 4.22,
+   "mae_raw": 3.99,
+   "mae": 1.93,
+   "mae_windy": 3.61,
+   "kite_hits": "0/6",
+   "kite_alarms_ok": "0/0",
+   "n": 369,
+   "w": 1.44
   },
   "gfs_seamless": {
-   "a": 1.023,
-   "b": 0.43,
-   "mae_raw": 2.13,
-   "mae": 2.13,
-   "n": 660,
-   "w": 1.11
+   "a": 0.8,
+   "b": 2.06,
+   "mae_raw": 2.43,
+   "mae": 2.26,
+   "mae_windy": 4.07,
+   "kite_hits": "0/6",
+   "kite_alarms_ok": "0/0",
+   "n": 450,
+   "w": 1.13
   },
   "ukmo_seamless": {
-   "a": 1.401,
-   "b": -0.76,
-   "mae_raw": 2.25,
-   "mae": 2.3,
-   "n": 660,
-   "w": 0.95
+   "a": 0.8,
+   "b": 3.22,
+   "mae_raw": 2.78,
+   "mae": 2.25,
+   "mae_windy": 4.61,
+   "kite_hits": "0/6",
+   "kite_alarms_ok": "0/0",
+   "n": 426,
+   "w": 0.88
   },
   "meteofrance_seamless": {
-   "a": 1.214,
-   "b": -0.5,
-   "mae_raw": 2.05,
-   "mae": 2.14,
-   "n": 660,
-   "w": 1.1
+   "a": 0.8,
+   "b": 2.46,
+   "mae_raw": 2.49,
+   "mae": 2.25,
+   "mae_windy": 4.54,
+   "kite_hits": "0/6",
+   "kite_alarms_ok": "0/0",
+   "n": 444,
+   "w": 0.91
   }
  }
 }
