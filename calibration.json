@@ -1,0 +1,65 @@
+{
+ "updated": "2026-12-03T14:53",
+ "period": [
+  "2026-11-02",
+  "2026-12-02"
+ ],
+ "stations": [
+  {
+   "point": "ת\"א",
+   "station": "TEL AVIV COAST",
+   "id": 178,
+   "km": 3.7,
+   "hours": 720
+  },
+  {
+   "point": "בית ינאי",
+   "station": "HADERA PORT",
+   "id": 46,
+   "km": 10.0,
+   "hours": 720
+  }
+ ],
+ "models": {
+  "ecmwf_ifs025": {
+   "a": 0.732,
+   "b": 3.18,
+   "mae_raw": 2.37,
+   "mae": 2.12,
+   "n": 660,
+   "w": 0.87
+  },
+  "icon_seamless": {
+   "a": 1.017,
+   "b": 2.71,
+   "mae_raw": 2.9,
+   "mae": 1.95,
+   "n": 660,
+   "w": 1.03
+  },
+  "gfs_seamless": {
+   "a": 0.632,
+   "b": 2.93,
+   "mae_raw": 2.13,
+   "mae": 1.91,
+   "n": 660,
+   "w": 1.07
+  },
+  "ukmo_seamless": {
+   "a": 0.77,
+   "b": 2.72,
+   "mae_raw": 2.25,
+   "mae": 2.01,
+   "n": 660,
+   "w": 0.97
+  },
+  "meteofrance_seamless": {
+   "a": 0.712,
+   "b": 2.59,
+   "mae_raw": 2.05,
+   "mae": 1.91,
+   "n": 660,
+   "w": 1.07
+  }
+ }
+}
