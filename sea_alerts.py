@@ -5,6 +5,7 @@ import json
 import math
 import os
 import statistics
+import time
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field
@@ -22,10 +23,18 @@ THUNDER_CODES = {95, 96, 99}
 
 # ---------- fetching ----------
 
-def _get(url: str, params: dict) -> dict:
+def _get(url: str, params: dict, tries: int = 4) -> dict:
+    """GET JSON with retries: free APIs time out now and then."""
     full = url + "?" + urllib.parse.urlencode(params)
-    with urllib.request.urlopen(full, timeout=30) as r:
-        return json.load(r)
+    for attempt in range(tries):
+        try:
+            with urllib.request.urlopen(full, timeout=60) as r:
+                return json.load(r)
+        except (OSError, ValueError) as e:  # URLError, timeouts, bad JSON
+            if attempt == tries - 1:
+                raise
+            print(f"[retry {attempt + 1}] {e}")
+            time.sleep(10 * (attempt + 1))
 
 
 def fetch(spot: dict, cfg: dict) -> tuple[dict, dict]:
