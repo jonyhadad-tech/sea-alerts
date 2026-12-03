@@ -12,12 +12,15 @@ import math
 import statistics
 import urllib.parse
 import urllib.request
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 IMS = "https://api.ims.gov.il/v1/envista"
 HIST = "https://historical-forecast-api.open-meteo.com/v1/forecast"
 MS_TO_KN = 1.943844
+IST = timezone(timedelta(hours=2))
+LOCAL = ZoneInfo("Asia/Jerusalem")
 
 
 def _json(url: str, headers: dict | None = None) -> dict | list:
@@ -55,9 +58,12 @@ def observations(token: str, sid: int, ch: int, start: datetime, end: datetime) 
     data = _json(f"{IMS}/stations/{sid}/data/{ch}?{q}", {"Authorization": f"ApiToken {token}"})
     buckets: dict[str, list] = {}
     for rec in data.get("data", []) if isinstance(data, dict) else []:
+        # IMS stamps are always Israel *standard* time (UTC+2); convert to local clock time (DST-aware)
+        t = datetime.fromisoformat(rec["datetime"])
+        t = (t if t.tzinfo else t.replace(tzinfo=IST)).astimezone(LOCAL)
         for c in rec.get("channels", []):
             if c.get("valid", True) and c.get("value") is not None:
-                buckets.setdefault(rec["datetime"][:13], []).append(c["value"] * MS_TO_KN)
+                buckets.setdefault(f"{t:%Y-%m-%dT%H}", []).append(c["value"] * MS_TO_KN)
     return {k: statistics.fmean(v) for k, v in buckets.items()}
 
 
