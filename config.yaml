@@ -1,0 +1,65 @@
+# Sea forecast alerts — all tunable settings live here.
+timezone: Asia/Jerusalem
+horizon_days: 3          # how far ahead to alert
+
+spots:
+  herzliya:
+    name: "הרצליה/שפיים"
+    lat: 32.19
+    lon: 34.80
+    marine_lat: 32.19     # point slightly offshore for wave models
+    marine_lon: 34.77
+    shore_facing_deg: 270 # direction the beach faces (toward the sea)
+
+  maayan_zvi:
+    name: "מעיין צבי"
+    lat: 32.577
+    lon: 34.913
+    marine_lat: 32.577
+    marine_lon: 34.89
+    shore_facing_deg: 270
+    activities: [kite]          # only kite is checked here
+    overrides:                  # easterlies are kited here, rescue on site
+      kite: {forbid_offshore: false}
+
+models:
+  wind: [ecmwf_ifs025, icon_seamless, gfs_seamless, ukmo_seamless, meteofrance_seamless]
+  waves: [ecmwf_wam025, meteofrance_wave, ncep_gfswave025]
+
+confidence:
+  good: 0.7    # share of wind models that must agree for "מתאים"
+  maybe: 0.5   # below this the hour is dropped
+
+activities:
+  kite:
+    label: "🪁 קייטסרף"
+    hours: daylight
+    min_hours: 2
+    wind_min_kn: 17
+    wind_max_kn: null          # no upper limit
+    extreme_kn: 30             # flag "⚠️ קיצוני" when wind reaches this
+    forbid_offshore: true      # never mark offshore wind as suitable
+    max_rain_mm_h: 4
+    block_thunder: true
+
+  spearfishing:
+    label: "🤿 דייג בצלילה"
+    hours: daylight
+    min_hours: 2
+    wind_max_kn: 8
+    wave_max_m: 0.4
+    visibility:                # proxy for water clarity
+      prev_hours: 48
+      prev_wave_max_m: 0.8
+      prev_rain_total_mm: 10
+    max_rain_mm_h: 2
+    block_thunder: true
+
+  boat_fishing:
+    label: "🎣 דייג מסירה"
+    hours: {before_sunrise_h: 4, after_sunset_h: 4}
+    min_hours: 2
+    wind_max_kn: 14            # calm up to light-moderate, any direction (drift is fine)
+    wave_max_m: 1.0
+    max_rain_mm_h: 4
+    block_thunder: true

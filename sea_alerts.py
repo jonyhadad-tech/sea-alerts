@@ -1,0 +1,348 @@
+"""Sea forecast alerts: multi-model consensus -> activity windows -> phone push + .ics."""
+from __future__ import annotations
+
+import json
+import math
+import os
+import statistics
+import urllib.parse
+import urllib.request
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+import yaml
+
+ROOT = Path(__file__).parent
+WEATHER_URL = "https://api.open-meteo.com/v1/forecast"
+MARINE_URL = "https://marine-api.open-meteo.com/v1/marine"
+THUNDER_CODES = {95, 96, 99}
+
+
+# ---------- fetching ----------
+
+def _get(url: str, params: dict) -> dict:
+    full = url + "?" + urllib.parse.urlencode(params)
+    with urllib.request.urlopen(full, timeout=30) as r:
+        return json.load(r)
+
+
+def fetch(spot: dict, cfg: dict) -> tuple[dict, dict]:
+    common = {"timezone": cfg["timezone"], "past_days": 2, "forecast_days": cfg["horizon_days"] + 1}
+    weather = _get(WEATHER_URL, {
+        **common, "latitude": spot["lat"], "longitude": spot["lon"],
+        "hourly": "wind_speed_10m,wind_gusts_10m,wind_direction_10m,precipitation,weather_code",
+        "daily": "sunrise,sunset", "wind_speed_unit": "kn",
+        "models": ",".join(cfg["models"]["wind"]),
+    })
+    marine = _get(MARINE_URL, {
+        **common, "latitude": spot["marine_lat"], "longitude": spot["marine_lon"],
+        "hourly": "wave_height,swell_wave_height,swell_wave_period",
+        "models": ",".join(cfg["models"]["waves"]),
+    })
+    return weather, marine
+
+
+# ---------- parsing & consensus ----------
+
+def per_model(block: dict, var: str, models: list[str]) -> dict[str, list]:
+    """Return {model: series}; handles both suffixed (multi-model) and plain keys."""
+    out = {m: block[f"{var}_{m}"] for m in models if f"{var}_{m}" in block}
+    if not out and var in block:
+        out = {"single": block[var]}
+    return out
+
+
+def median(values) -> float | None:
+    v = [x for x in values if x is not None]
+    return statistics.median(v) if v else None
+
+
+def circular_mean(degs) -> float | None:
+    v = [math.radians(d) for d in degs if d is not None]
+    if not v:
+        return None
+    s, c = sum(map(math.sin, v)), sum(map(math.cos, v))
+    return math.degrees(math.atan2(s, c)) % 360
+
+
+def daylight_table(daily: dict) -> dict[str, tuple[datetime, datetime]]:
+    rise_key = next(k for k in daily if k.startswith("sunrise"))
+    set_key = next(k for k in daily if k.startswith("sunset"))
+    return {
+        t: (datetime.fromisoformat(r), datetime.fromisoformat(s))
+        for t, r, s in zip(daily["time"], daily[rise_key], daily[set_key])
+        if r and s
+    }
+
+
+@dataclass
+class Hour:
+    t: datetime
+    wind: dict[str, float | None]          # per model
+    gust: float | None
+    direction: float | None
+    rain: float | None
+    thunder_models: int
+    wave: float | None
+    swell: float | None
+    swell_period: float | None
+    wind_med: float | None = field(init=False)
+
+    def __post_init__(self):
+        self.wind_med = median(self.wind.values())
+
+
+def build_hours(weather: dict, marine: dict, cfg: dict) -> list[Hour]:
+    wm, sm = cfg["models"]["wind"], cfg["models"]["waves"]
+    wh, mh = weather["hourly"], marine["hourly"]
+    wind = per_model(wh, "wind_speed_10m", wm)
+    gust = per_model(wh, "wind_gusts_10m", wm)
+    wdir = per_model(wh, "wind_direction_10m", wm)
+    rain = per_model(wh, "precipitation", wm)
+    code = per_model(wh, "weather_code", wm)
+    wave = per_model(mh, "wave_height", sm)
+    swell = per_model(mh, "swell_wave_height", sm)
+    period = per_model(mh, "swell_wave_period", sm)
+    marine_idx = {t: i for i, t in enumerate(mh["time"])}
+
+    def col(series: dict, i):
+        return [s[i] for s in series.values()]
+
+    hours = []
+    for i, ts in enumerate(wh["time"]):
+        j = marine_idx.get(ts)
+        mcol = (lambda s: col(s, j)) if j is not None else (lambda s: [])
+        hours.append(Hour(
+            t=datetime.fromisoformat(ts),
+            wind={m: s[i] for m, s in wind.items()},
+            gust=median(col(gust, i)),
+            direction=circular_mean(col(wdir, i)),
+            rain=median(col(rain, i)),
+            thunder_models=sum(1 for c in col(code, i) if c in THUNDER_CODES),
+            wave=median(mcol(wave)),
+            swell=median(mcol(swell)),
+            swell_period=median(mcol(period)),
+        ))
+    return hours
+
+
+# ---------- classification ----------
+
+def is_offshore(direction: float | None, shore_facing: float) -> bool:
+    """Wind blowing FROM land toward sea: from the direction opposite the shore, ±60°."""
+    if direction is None:
+        return False
+    land_side = (shore_facing + 180) % 360
+    diff = abs((direction - land_side + 180) % 360 - 180)
+    return diff <= 60
+
+
+def in_hours(t: datetime, rule, sun: dict) -> bool:
+    day = sun.get(t.date().isoformat())
+    if not day:
+        return False
+    rise, sset = day
+    if rule == "daylight":
+        return rise <= t < sset
+    return rise - timedelta(hours=rule["before_sunrise_h"]) <= t <= sset + timedelta(hours=rule["after_sunset_h"])
+
+
+def wind_ok(v: float | None, a: dict) -> bool:
+    if v is None:
+        return False
+    if a.get("wind_min_kn") is not None and v < a["wind_min_kn"]:
+        return False
+    if a.get("wind_max_kn") is not None and v > a["wind_max_kn"]:
+        return False
+    return True
+
+
+def visibility_ok(hours: list[Hour], idx: int, vis: dict) -> bool:
+    prev = hours[max(0, idx - vis["prev_hours"]):idx]
+    waves = [h.wave for h in prev if h.wave is not None]
+    rain = sum(h.rain or 0 for h in prev)
+    return (not waves or max(waves) <= vis["prev_wave_max_m"]) and rain <= vis["prev_rain_total_mm"]
+
+
+def score_hour(hours, idx, a, spot, cfg) -> float | None:
+    """Return agreement share (0-1) if the hour qualifies, else None."""
+    h = hours[idx]
+    if a.get("block_thunder") and h.thunder_models >= 2:
+        return None
+    if h.rain is not None and h.rain > a["max_rain_mm_h"]:
+        return None
+    if a.get("forbid_offshore") and is_offshore(h.direction, spot["shore_facing_deg"]):
+        return None
+    if "wave_max_m" in a and (h.wave is None or h.wave > a["wave_max_m"]):
+        return None
+    if "visibility" in a and not visibility_ok(hours, idx, a["visibility"]):
+        return None
+    if not wind_ok(h.wind_med, a):
+        return None
+    votes = [wind_ok(v, a) for v in h.wind.values() if v is not None]
+    share = sum(votes) / len(votes) if votes else 0
+    if h.thunder_models == 1:          # one model sees a storm -> lower confidence
+        share = min(share, cfg["confidence"]["good"] - 0.01)
+    return share if share >= cfg["confidence"]["maybe"] else None
+
+
+@dataclass
+class Window:
+    activity: str
+    label: str
+    start: datetime
+    end: datetime
+    hours: list[Hour]
+    confidence: float
+    spot: str = ""
+    extreme_kn: float | None = None
+    offshore: bool = False
+
+    @property
+    def status(self) -> str:
+        return "good" if self.confidence >= CONF_GOOD else "maybe"
+
+    @property
+    def key(self) -> str:
+        return f"{self.activity}:{self.spot}:{self.start:%Y%m%dT%H}"
+
+    def summary(self) -> str:
+        winds = [h.wind_med for h in self.hours if h.wind_med is not None]
+        waves = [h.wave for h in self.hours if h.wave is not None]
+        parts = [f"{rng(winds, 0)} קשר"]
+        if waves:
+            parts.append(f"גל {rng(waves, 1)} מ'")
+        conf = "ביטחון גבוה" if self.status == "good" else "אולי"
+        flags = ""
+        if self.extreme_kn and max(winds) >= self.extreme_kn:
+            flags += " · ⚠️ קיצוני"
+        if self.offshore:
+            flags += " · offshore"
+        return f"{self.label} · {self.spot} · {' · '.join(parts)} · {conf}{flags}"
+
+
+CONF_GOOD = 0.7
+DAYS_HE = ["שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת", "ראשון"]
+
+
+def rng(vals, digits) -> str:
+    lo, hi = round(min(vals), digits), round(max(vals), digits)
+    return f"{lo:.{digits}f}" if lo == hi else f"{lo:.{digits}f}–{hi:.{digits}f}"
+
+
+def find_windows(hours, act_id, a, spot, cfg, sun, now) -> list[Window]:
+    horizon = now + timedelta(days=cfg["horizon_days"])
+    windows, run = [], []
+
+    def close():
+        if len(run) >= a["min_hours"]:
+            hs = [hours[i] for i, _ in run]
+            windows.append(Window(act_id, a["label"], hs[0].t, hs[-1].t + timedelta(hours=1), hs,
+                                  sum(s for _, s in run) / len(run), spot["name"], a.get("extreme_kn"),
+                                  "forbid_offshore" in a and any(is_offshore(h.direction, spot["shore_facing_deg"]) for h in hs)))
+        run.clear()
+
+    for i, h in enumerate(hours):
+        ok = now <= h.t + timedelta(hours=1) and h.t <= horizon and in_hours(h.t, a["hours"], sun)
+        s = score_hour(hours, i, a, spot, cfg) if ok else None
+        if s is None:
+            close()
+        else:
+            run.append((i, s))
+    close()
+    return windows
+
+
+# ---------- outputs ----------
+
+def dir_name(d: float | None) -> str:
+    if d is None:
+        return "?"
+    names = ["צ", "צ\"מז", "מז", "ד\"מז", "ד", "ד\"מע", "מע", "צ\"מע"]
+    return names[int((d + 22.5) % 360 // 45)]
+
+
+def details(w: Window) -> str:
+    lines = []
+    for h in w.hours:
+        wave = f" · גל {h.wave:.1f}" if h.wave is not None else ""
+        gust = f" (משבים {h.gust:.0f})" if h.gust is not None else ""
+        lines.append(f"{h.t:%H:%M} {h.wind_med:.0f}{gust} קשר {dir_name(h.direction)}{wave}")
+    return "\n".join(lines)
+
+
+def write_ics(windows: list[Window], path: Path):
+    def esc(s):
+        return s.replace("\\", "\\\\").replace(",", "\\,").replace(";", "\\;").replace("\n", "\\n")
+
+    stamp = datetime.now(ZoneInfo('UTC')).strftime("%Y%m%dT%H%M%SZ")
+    out = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//sea-alerts//HE", "X-WR-CALNAME:תחזיות ים",
+           "X-WR-TIMEZONE:Asia/Jerusalem", "REFRESH-INTERVAL;VALUE=DURATION:PT1H"]
+    for w in windows:
+        out += ["BEGIN:VEVENT", f"UID:{w.key}@sea-alerts", f"DTSTAMP:{stamp}",
+                f"DTSTART;TZID=Asia/Jerusalem:{w.start:%Y%m%dT%H%M%S}",
+                f"DTEND;TZID=Asia/Jerusalem:{w.end:%Y%m%dT%H%M%S}",
+                f"SUMMARY:{esc(w.summary())}", f"LOCATION:{esc(w.spot)}",
+                f"DESCRIPTION:{esc(details(w))}", "END:VEVENT"]
+    out.append("END:VCALENDAR")
+    path.write_text("\r\n".join(out) + "\r\n", encoding="utf-8")
+
+
+def changes(windows: list[Window], state: dict) -> list[str]:
+    """Messages only for new windows, upgrades, or cancelled confident windows."""
+    msgs, current = [], {}
+    for w in windows:
+        sig = f"{w.start:%H}-{w.end:%H}:{w.status}"
+        current[w.key] = sig
+        old = state.get(w.key)
+        if old is None or (old.endswith("maybe") and w.status == "good"):
+            msgs.append(f"{w.summary()}\nיום {DAYS_HE[w.start.weekday()]} {w.start:%d/%m %H:%M}–{w.end:%H:%M}\n{details(w)}")
+    for key, sig in state.items():
+        if key not in current and sig.endswith("good"):
+            act, spot, ts = key.split(":")
+            msgs.append(f"❌ בוטל: {act} · {spot} · {ts[6:8]}/{ts[4:6]} {ts[9:11]}:00")
+    state.clear()
+    state.update(current)
+    return msgs
+
+
+def notify(text: str):
+    """Push to phone via ntfy.sh (free, no account). Topic is kept in the NTFY_TOPIC secret."""
+    topic = os.environ.get("NTFY_TOPIC")
+    if not topic:
+        print("[notify disabled]\n" + text + "\n")
+        return
+    req = urllib.request.Request(f"https://ntfy.sh/{topic}", data=text.encode("utf-8"),
+                                 headers={"Tags": "ocean"}, method="POST")
+    urllib.request.urlopen(req, timeout=30)
+
+
+# ---------- main ----------
+
+def run(cfg: dict, fetcher=fetch, now: datetime | None = None, out_dir: Path = ROOT) -> list[Window]:
+    global CONF_GOOD
+    CONF_GOOD = cfg["confidence"]["good"]
+    now = now or datetime.now(ZoneInfo(cfg["timezone"])).replace(tzinfo=None)
+    state_path = out_dir / "state.json"
+    state = json.loads(state_path.read_text()) if state_path.exists() else {}
+    all_windows = []
+    for spot_id, spot in cfg["spots"].items():
+        weather, marine = fetcher(spot, cfg)
+        hours = build_hours(weather, marine, cfg)
+        sun = daylight_table(weather["daily"])
+        for act_id, a in cfg["activities"].items():
+            if "activities" in spot and act_id not in spot["activities"]:
+                continue
+            a = {**a, **spot.get("overrides", {}).get(act_id, {})}
+            all_windows += find_windows(hours, act_id, a, spot, cfg, sun, now)
+    write_ics(all_windows, out_dir / "calendar.ics")
+    for msg in changes(all_windows, state):
+        notify(msg)
+    state_path.write_text(json.dumps(state, ensure_ascii=False, indent=1))
+    return all_windows
+
+
+if __name__ == "__main__":
+    run(yaml.safe_load((ROOT / "config.yaml").read_text(encoding="utf-8")))
