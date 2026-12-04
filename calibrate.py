@@ -82,7 +82,7 @@ def model_forecasts(lat, lon, models, start, end, tz) -> dict[str, dict[str, flo
     return out
 
 
-METHOD = "windy-bias-v3"
+METHOD = "windy-bias-v4"
 KITE_KN = 17
 WINDY_KN = 10
 
@@ -117,6 +117,7 @@ def calibrate(cfg: dict, token: str, out_path: Path, today: datetime | None = No
     models = cfg["models"]["wind"]
     stations = _json(f"{IMS}/stations", {"Authorization": f"ApiToken {token}"})
     pairs: dict[str, list] = {m: [] for m in models}
+    rows: list[tuple[float, dict]] = []      # (observed, {model: forecast}) per station-hour
     used = []
     for p in c["points"]:
         st = nearest_wind_station(stations, p["lat"], p["lon"], c.get("max_station_km", 15))
@@ -125,12 +126,17 @@ def calibrate(cfg: dict, token: str, out_path: Path, today: datetime | None = No
         sid, ch, name, dist = st
         obs = observations(token, sid, ch, start, end)
         fc = model_forecasts(p["lat"], p["lon"], models, start, end, cfg["timezone"])
-        used.append({"point": p["name"], "station": name, "id": sid, "km": round(dist, 1), "hours": len(obs)})
+        used.append({"point": p["name"], "station": name, "id": sid, "ch": ch, "km": round(dist, 1), "hours": len(obs)})
         h0, h1 = c.get("hours", [7, 17])
         for m, series in fc.items():
             for k, f in series.items():
                 if k in obs and h0 <= int(k[11:13]) <= h1:
                     pairs[m].append((f, obs[k]))
+        for k, o in obs.items():
+            if h0 <= int(k[11:13]) <= h1:
+                per = {m: fc[m][k] for m in fc if k in fc[m]}
+                if per:
+                    rows.append((o, per))
     result = {m: r for m in models if (r := fit(pairs[m]))}
     if result:  # weight ~ 1/MAE², normalised to mean 1
         inv = {m: 1 / max(r["mae_windy"], 0.5) ** 2 for m, r in result.items()}
@@ -138,9 +144,46 @@ def calibrate(cfg: dict, token: str, out_path: Path, today: datetime | None = No
         for m in result:
             result[m]["w"] = round(inv[m] / mean, 2)
     calib = {"method": METHOD, "updated": today.isoformat(timespec="minutes"), "period": [f"{start:%Y-%m-%d}", f"{end:%Y-%m-%d}"],
-             "stations": used, "models": result}
+             "stations": used, "models": result,
+             "kite_boost": kite_boost(rows, result, c.get("kite_recall", 0.8))}
     out_path.write_text(json.dumps(calib, ensure_ascii=False, indent=1))
     return calib
+
+
+def _wmedian(pairs):
+    pairs = sorted(pairs)
+    total, acc = sum(w for _, w in pairs), 0.0
+    for v, w in pairs:
+        acc += w
+        if acc >= total / 2:
+            return v
+    return pairs[-1][0]
+
+
+def kite_boost(rows, models: dict, target: float, level: float = KITE_KN, max_boost: float = 6.0) -> dict:
+    """Smallest extra knots on the corrected consensus that catches `target` of the real 17+ hours.
+
+    Models smooth out strong wind, so even bias-corrected they miss many windy hours. This is
+    tuned against what the stations measured, and re-learned every day as data accumulates.
+    """
+    cons = []
+    for o, per in rows:
+        vals = [(f + models[m]["b"], models[m].get("w", 1.0)) for m, f in per.items() if m in models]
+        if vals:
+            cons.append((_wmedian(vals), o))
+    windy = [(c, o) for c, o in cons if o >= level]
+    if len(windy) < 10:
+        return {"kn": 0.0, "note": "not enough windy hours yet", "n_windy": len(windy)}
+    boost = max_boost
+    for b10 in range(0, int(max_boost * 10) + 1, 5):
+        b = b10 / 10
+        if sum(c + b >= level for c, _ in windy) / len(windy) >= target:
+            boost = b
+            break
+    hits = sum(c + boost >= level for c, _ in windy)
+    alarms = [o for c, o in cons if c + boost >= level]
+    return {"kn": boost, "recall": f"{hits}/{len(windy)}",
+            "precision": f"{sum(o >= level - 2 for o in alarms)}/{len(alarms)}", "n_windy": len(windy)}
 
 
 def summary(calib: dict) -> str:
@@ -148,5 +191,21 @@ def summary(calib: dict) -> str:
     for m, r in sorted(calib["models"].items(), key=lambda kv: kv[1]["mae_windy"]):
         lines.append(f"{m}: טעות בימי רוח {r['mae_windy']:.1f} קשר · זיהה שעות 17+: {r['kite_hits']}"
                      f" · התראות נכונות: {r['kite_alarms_ok']} · משקל {r['w']}")
+    kb = calib.get("kite_boost", {})
+    if kb.get("recall"):
+        lines.append(f"🪁 תוספת קייט: +{kb['kn']} קשר · תופס {kb['recall']} שעות 17+ · "
+                     f"התראות שהתממשו (15+): {kb['precision']}")
     lines.append("תחנות: " + ", ".join(f"{s['station']} ({s['km']} ק\"מ)" for s in calib["stations"]))
     return "\n".join(lines)
+
+
+def latest_reading(token: str, sid: int, ch: int, now: datetime) -> float | None:
+    """Mean wind (kn) of the last 30 minutes at a station, or None."""
+    q = urllib.parse.urlencode({"from": f"{now:%Y/%m/%d}", "to": f"{now:%Y/%m/%d}"})
+    data = _json(f"{IMS}/stations/{sid}/data/{ch}?{q}", {"Authorization": f"ApiToken {token}"})
+    vals = []
+    for rec in (data.get("data", []) if isinstance(data, dict) else [])[-3:]:
+        for c in rec.get("channels", []):
+            if c.get("valid", True) and c.get("value") is not None:
+                vals.append(c["value"] * MS_TO_KN)
+    return statistics.fmean(vals) if vals else None

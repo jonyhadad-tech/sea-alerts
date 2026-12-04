@@ -8,6 +8,7 @@ calibrated_quantile: 0.5 # after calibration: weighted median of bias-corrected 
 
 calibration:             # needs IMS_TOKEN secret; refreshed daily, report pushed on Sundays
   days: 90
+  kite_recall: 0.8      # catch at least 80% of the real 17+ kn hours
   hours: [7, 17]
   max_station_km: 15
   points:

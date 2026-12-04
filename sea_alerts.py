@@ -69,6 +69,8 @@ def median(values) -> float | None:
 
 
 QUANTILE = 0.5
+KITE_BOOST = 0.0
+CALIB_INFO: dict = {}
 CALIB: dict[str, dict] = {}   # model -> {"a", "b", "w"} learned from live stations
 
 
@@ -219,9 +221,10 @@ def score_hour(hours, idx, a, spot, cfg) -> float | None:
         return None
     if "visibility" in a and not visibility_ok(hours, idx, a["visibility"]):
         return None
-    if not wind_ok(h.wind_med, a):
+    boost = a.get("boost", 0.0)
+    if h.wind_med is None or not wind_ok(h.wind_med + boost, a):
         return None
-    votes = [(wind_ok(v, a), weight(m)) for m, v in h.wind.items() if v is not None]
+    votes = [(wind_ok(v + boost, a), weight(m)) for m, v in h.wind.items() if v is not None]
     total = sum(w for _, w in votes)
     share = sum(w for ok, w in votes if ok) / total if total else 0
     if h.thunder_models == 1:          # one model sees a storm -> lower confidence
@@ -242,10 +245,14 @@ class Window:
     offshore: bool = False
     early: bool = False
     good_kn: float | None = None    # below this (but above the alert floor) the day is "borderline"
+    boost: float = 0.0              # learned kite correction (kn) added to the consensus
+
+    def winds(self) -> list[float]:
+        return [h.wind_med + self.boost for h in self.hours if h.wind_med is not None]
 
     @property
     def borderline(self) -> bool:
-        winds = [h.wind_med for h in self.hours if h.wind_med is not None]
+        winds = self.winds()
         return bool(self.good_kn and winds and statistics.median(winds) < self.good_kn)
 
     def tag(self) -> str:
@@ -262,7 +269,7 @@ class Window:
         return f"{self.activity}:{self.spot}:{self.start:%Y%m%dT%H}"
 
     def summary(self) -> str:
-        winds = [h.wind_med for h in self.hours if h.wind_med is not None]
+        winds = self.winds()
         waves = [h.wave for h in self.hours if h.wave is not None]
         parts = [f"{rng(winds, 0)} קשר"]
         if waves:
@@ -297,7 +304,7 @@ def find_windows(hours, act_id, a, spot, cfg, sun, now) -> list[Window]:
             return seg
         best, cur = [], []
         for item in seg:
-            cur = cur + [item] if (hours[item[0]].wind_med or 0) >= g else []
+            cur = cur + [item] if (hours[item[0]].wind_med or 0) + a.get("boost", 0.0) >= g else []
             if len(cur) > len(best):
                 best = cur
         return best if len(best) >= a["min_hours"] else seg
@@ -310,7 +317,7 @@ def find_windows(hours, act_id, a, spot, cfg, sun, now) -> list[Window]:
                                   sum(sc for _, sc in seg) / len(seg), spot["name"], a.get("extreme_kn"),
                                   ("forbid_offshore" in a or "require_offshore" in a) and any(is_offshore(h.direction, spot["shore_facing_deg"]) for h in hs),
                                   hs[0].t > now + timedelta(days=cfg.get("confident_days", cfg["horizon_days"])),
-                                  a.get("good_kn")))
+                                  a.get("good_kn"), a.get("boost", 0.0)))
         run.clear()
 
     for i, h in enumerate(hours):
@@ -339,7 +346,7 @@ def details(w: Window) -> str:
         wave = f" · גל {h.wave:.1f}" if h.wave is not None else ""
         gust = f" (משבים {h.gust:.0f})" if h.gust is not None else ""
         where = f" · {h.point}" if h.point else ""
-        lines.append(f"{h.t:%H:%M} {h.wind_med:.0f}{gust} קשר {dir_name(h.direction)}{wave}{where}")
+        lines.append(f"{h.t:%H:%M} {h.wind_med + w.boost:.0f}{gust} קשר {dir_name(h.direction)}{wave}{where}")
     return "\n".join(lines)
 
 
@@ -365,7 +372,7 @@ DAY_SHORT = ["ב'", "ג'", "ד'", "ה'", "ו'", "ש'", "א'"]   # Monday first, 
 
 def digest_line(w: Window, is_new: bool) -> str:
     """One compact line per day: best window, ranges only."""
-    winds = [h.wind_med for h in w.hours if h.wind_med is not None]
+    winds = w.winds()
     waves = [h.wave for h in w.hours if h.wave is not None]
     dirs = [h.direction for h in w.hours if h.direction is not None]
     parts = [f"{DAY_SHORT[w.start.weekday()]} {w.start:%d/%m}", f"{w.start:%H:%M}–{w.end:%H:%M}",
@@ -442,7 +449,7 @@ def load_calibration(cfg: dict, out_dir: Path, now: datetime):
     path = out_dir / "calibration.json"
     token = os.environ.get("IMS_TOKEN")
     calib = json.loads(path.read_text()) if path.exists() else None
-    stale = (not calib or calib.get("method") != "windy-bias-v3"
+    stale = (not calib or calib.get("method") != "windy-bias-v4"
              or datetime.fromisoformat(calib["updated"]) < now - timedelta(hours=20))
     if token and "calibration" in cfg and stale:
         try:
@@ -454,7 +461,10 @@ def load_calibration(cfg: dict, out_dir: Path, now: datetime):
                 notify(calibrate.summary(calib))
         except Exception as e:  # noqa: BLE001
             print(f"[calibration skipped] {e}")
-    CALIB = (calib or {}).get("models", {})
+    global KITE_BOOST, CALIB_INFO
+    CALIB_INFO = calib or {}
+    CALIB = CALIB_INFO.get("models", {})
+    KITE_BOOST = float(CALIB_INFO.get("kite_boost", {}).get("kn", 0.0))
     QUANTILE = cfg.get("calibrated_quantile", 0.5) if CALIB else cfg.get("consensus_quantile", 0.5)
 
 
@@ -463,7 +473,13 @@ def spot_hours(spot: dict, cfg: dict, fetcher) -> tuple[list[Hour], dict]:
     points = spot.get("points") or [spot]
     best, sun = None, None
     for p in points:
-        weather, marine = fetcher({**spot, **p}, cfg)
+        try:
+            weather, marine = fetcher({**spot, **p}, cfg)
+        except Exception as e:  # noqa: BLE001  one bad point must not kill the run
+            if len(points) == 1:
+                raise
+            print(f"[point skipped] {p.get('name')}: {e}")
+            continue
         hours = build_hours(weather, marine, cfg)
         sun = sun or daylight_table(weather["daily"])
         for h in hours:
@@ -475,7 +491,40 @@ def spot_hours(spot: dict, cfg: dict, fetcher) -> tuple[list[Hour], dict]:
     return best, sun
 
 
+def live_check(windows: list[Window], state: dict, now: datetime, sun: dict | None) -> str | None:
+    """Alert once per level per day when a station measures kite wind right now."""
+    token = os.environ.get("IMS_TOKEN")
+    stations = CALIB_INFO.get("stations", [])
+    if not token or not stations or not sun or not in_hours(now, "daylight", sun):
+        return None
+    import calibrate
+    best = None
+    for st in stations:
+        if "ch" not in st:
+            continue
+        try:
+            v = calibrate.latest_reading(token, st["id"], st["ch"], now)
+        except Exception as e:  # noqa: BLE001
+            print(f"[live skipped] {st['station']}: {e}")
+            continue
+        print(f"[live] {st['station']}: {v and round(v, 1)} kn")
+        if v is not None and (best is None or v > best[0]):
+            best = (v, st["station"])
+    if not best or best[0] < 15:
+        return None
+    level = "17" if best[0] >= 17 else "15"
+    key = f"{now:%Y-%m-%d}:{level}"
+    done = state.get("live", "")
+    if done.startswith(f"{now:%Y-%m-%d}") and (done.endswith("17") or level == "15"):
+        return None
+    state["live"] = key
+    today_kite = [w for w in windows if w.activity == "kite" and w.start.date() == now.date()]
+    note = "התחזית צפתה את זה" if today_kite else "התחזית לא צפתה את זה, נלמד מזה בכיול הבא"
+    return f"🔴 רוח עכשיו: {best[0]:.0f} קשר ({best[1]}, ממוצע 30 דק')\n{note}"
+
+
 SPOT_NAMES: list[str] = []
+LAST_SUN: dict = {}
 
 
 def run(cfg: dict, fetcher=fetch, now: datetime | None = None, out_dir: Path = ROOT) -> list[Window]:
@@ -491,10 +540,13 @@ def run(cfg: dict, fetcher=fetch, now: datetime | None = None, out_dir: Path = R
     all_windows = []
     for spot_id, spot in cfg["spots"].items():
         hours, sun = spot_hours(spot, cfg, fetcher)
+        LAST_SUN.update(sun)
         for act_id, a in cfg["activities"].items():
             if "activities" in spot and act_id not in spot["activities"]:
                 continue
             a = {**a, **spot.get("overrides", {}).get(act_id, {})}
+            if act_id == "kite":
+                a["boost"] = KITE_BOOST
             all_windows += find_windows(hours, act_id, a, spot, cfg, sun, now)
     write_ics(all_windows, out_dir / "calendar.ics")
     morning_hour = cfg.get("morning_hour", 6)
@@ -504,6 +556,9 @@ def run(cfg: dict, fetcher=fetch, now: datetime | None = None, out_dir: Path = R
     msg = digest(all_windows, state, cfg["activities"], now, morning)
     if msg:
         notify(msg)
+    live = live_check(all_windows, state, now, LAST_SUN)
+    if live:
+        notify(live)
     state_path.write_text(json.dumps(state, ensure_ascii=False, indent=1))
     return all_windows
 
