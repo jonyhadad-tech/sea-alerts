@@ -71,7 +71,7 @@ activities:
     label: "🎣 דייג"
     hours: {before_sunrise_h: 4, after_sunset_h: 4}
     min_hours: 2
-    wind_max_kn: 14            # calm up to light-moderate, any direction (drift is fine)
+    wind_max_kn: 7             # really light wind only (station-corrected), any direction
     wave_max_m: 1.0
     max_rain_mm_h: 4
     block_thunder: true
