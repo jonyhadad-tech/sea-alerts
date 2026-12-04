@@ -82,7 +82,7 @@ def model_forecasts(lat, lon, models, start, end, tz) -> dict[str, dict[str, flo
     return out
 
 
-METHOD = "windy-bias-v4"
+METHOD = "windy-bias-v5"
 KITE_KN = 17
 WINDY_KN = 10
 
@@ -161,10 +161,13 @@ def _wmedian(pairs):
 
 
 def kite_boost(rows, models: dict, target: float, level: float = KITE_KN, max_boost: float = 6.0) -> dict:
-    """Smallest extra knots on the corrected consensus that catches `target` of the real 17+ hours.
+    """Extra knots on the corrected consensus, tuned against what the stations measured.
 
-    Models smooth out strong wind, so even bias-corrected they miss many windy hours. This is
-    tuned against what the stations measured, and re-learned every day as data accumulates.
+    Models smooth out strong wind, so even bias-corrected they miss many windy hours.
+    Too small a boost misses kite days, too big floods every day with alerts. We pick the
+    boost with the best F2 score (recall counts twice as much as precision: a missed day
+    hurts more than a wasted look), and re-learn it every day as data accumulates.
+    `target` is kept for config compatibility as a minimum recall preference on ties.
     """
     cons = []
     for o, per in rows:
@@ -174,16 +177,21 @@ def kite_boost(rows, models: dict, target: float, level: float = KITE_KN, max_bo
     windy = [(c, o) for c, o in cons if o >= level]
     if len(windy) < 10:
         return {"kn": 0.0, "note": "not enough windy hours yet", "n_windy": len(windy)}
-    boost = max_boost
-    for b10 in range(0, int(max_boost * 10) + 1, 5):
-        b = b10 / 10
-        if sum(c + b >= level for c, _ in windy) / len(windy) >= target:
-            boost = b
-            break
-    hits = sum(c + boost >= level for c, _ in windy)
-    alarms = [o for c, o in cons if c + boost >= level]
-    return {"kn": boost, "recall": f"{hits}/{len(windy)}",
-            "precision": f"{sum(o >= level - 2 for o in alarms)}/{len(alarms)}", "n_windy": len(windy)}
+
+    def stats(b):
+        hits = sum(c + b >= level for c, _ in windy)
+        alarms = [o for c, o in cons if c + b >= level]
+        good = sum(o >= level - 2 for o in alarms)
+        rec = hits / len(windy)
+        prec = good / len(alarms) if alarms else 1.0
+        f2 = 5 * prec * rec / (4 * prec + rec) if prec + rec else 0.0
+        return f2, rec, prec, hits, good, len(alarms)
+
+    best = max((stats(b10 / 10) + (b10 / 10,) for b10 in range(0, int(max_boost * 10) + 1, 5)),
+               key=lambda r: (round(r[0], 3), r[1] >= target, -r[6]))
+    f2, rec, prec, hits, good, n_alarms, boost = best
+    return {"kn": boost, "recall": f"{hits}/{len(windy)}", "precision": f"{good}/{n_alarms}",
+            "f2": round(f2, 2), "n_windy": len(windy)}
 
 
 def summary(calib: dict) -> str:
