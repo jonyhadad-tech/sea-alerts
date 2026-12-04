@@ -1,6 +1,6 @@
 {
- "method": "windy-bias-v4",
- "updated": "2026-12-04T18:04",
+ "method": "windy-bias-v5",
+ "updated": "2026-12-04T18:06",
  "period": [
   "2026-09-04",
   "2026-12-03"
@@ -81,9 +81,10 @@
   }
  },
  "kite_boost": {
-  "kn": 5.5,
-  "recall": "38/47",
-  "precision": "74/403",
+  "kn": 4.5,
+  "recall": "34/47",
+  "precision": "67/220",
+  "f2": 0.57,
   "n_windy": 47
  }
 }
