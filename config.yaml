@@ -2,6 +2,11 @@
 timezone: Asia/Jerusalem
 horizon_days: 7          # how far ahead to look
 morning_hour: 6          # first run after this hour sends the full 7-day digest
+notifications:           # user asked for quiet: one message every 2 days, nothing in between
+  digest_every_days: 2
+  intraday_updates: false  # no "🔔 עדכון תחזית" between digests
+  live_alerts: false       # no "🔴 רוח עכשיו" pushes
+  accuracy_report: false   # calibration still runs daily, just silently
 confident_days: 3        # windows beyond this are tagged "מוקדם" (early heads-up)
 consensus_quantile: 0.75 # before calibration: lean high, coarse models under-read coastal wind
 calibrated_quantile: 0.5 # after calibration: weighted median of bias-corrected models

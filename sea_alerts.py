@@ -457,7 +457,8 @@ def load_calibration(cfg: dict, out_dir: Path, now: datetime):
             first_time = calib is None
             calib = calibrate.calibrate(cfg, token, path, today=now)
             print(calibrate.summary(calib))
-            if calib["models"] and (first_time or now.weekday() == 6):  # first result, then Sundays
+            if calib["models"] and cfg.get("notifications", {}).get("accuracy_report", True) and (
+                    first_time or now.weekday() == 6):  # first result, then Sundays
                 notify(calibrate.summary(calib))
         except Exception as e:  # noqa: BLE001
             print(f"[calibration skipped] {e}")
@@ -549,16 +550,20 @@ def run(cfg: dict, fetcher=fetch, now: datetime | None = None, out_dir: Path = R
                 a["boost"] = KITE_BOOST
             all_windows += find_windows(hours, act_id, a, spot, cfg, sun, now)
     write_ics(all_windows, out_dir / "calendar.ics")
-    morning_hour = cfg.get("morning_hour", 6)
-    morning = now.hour >= morning_hour and state.get("morning") != f"{now:%Y-%m-%d}"
+    n = cfg.get("notifications", {})
+    every = n.get("digest_every_days", 1)
+    last = state.get("morning")
+    due = not last or (now.date() - datetime.fromisoformat(last).date()).days >= every
+    morning = now.hour >= cfg.get("morning_hour", 6) and due
     if morning:
         state["morning"] = f"{now:%Y-%m-%d}"
     msg = digest(all_windows, state, cfg["activities"], now, morning)
-    if msg:
+    if msg and (morning or n.get("intraday_updates", True)):
         notify(msg)
-    live = live_check(all_windows, state, now, LAST_SUN)
-    if live:
-        notify(live)
+    if n.get("live_alerts", True):
+        live = live_check(all_windows, state, now, LAST_SUN)
+        if live:
+            notify(live)
     state_path.write_text(json.dumps(state, ensure_ascii=False, indent=1))
     return all_windows
 
