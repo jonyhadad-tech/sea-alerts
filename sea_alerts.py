@@ -492,11 +492,43 @@ def spot_hours(spot: dict, cfg: dict, fetcher) -> tuple[list[Hour], dict]:
     return best, sun
 
 
-def live_check(windows: list[Window], state: dict, now: datetime, sun: dict | None) -> str | None:
-    """Alert once per level per day when a station measures kite wind right now."""
+def wind_holds(hours: list[Hour], now: datetime, sun: dict, need_h: float, travel_h: float,
+               boost: float, measured: float) -> datetime | None:
+    """Until when the forecast keeps today's wind going (None if not long enough to be worth the trip).
+
+    The forecast runs low on windy days, so we judge the *trend*, not the level: wind "holds" while the
+    boosted forecast stays within 3 kn of what it shows for now (or above 15 kn). The session needs
+    travel_h to get there plus need_h on the water, all before sunset.
+    """
+    rise, sset = sun.get(now.date().isoformat(), (None, None))
+    if not sset:
+        return None
+    upcoming = [h for h in hours if h.wind_med is not None and now - timedelta(hours=1) < h.t < sset]
+    if not upcoming:
+        return None
+    base = upcoming[0].wind_med + boost
+    end = None
+    for h in upcoming:
+        v = h.wind_med + boost
+        if v >= min(15.0, base - 3) or v >= 15:
+            end = h.t + timedelta(hours=1)
+        else:
+            break
+    end = min(end, sset) if end else None
+    if end and end - (now + timedelta(hours=travel_h)) >= timedelta(hours=need_h):
+        return end
+    return None
+
+
+def live_check(windows: list[Window], state: dict, now: datetime, sun: dict | None,
+               hours: list[Hour] | None = None, live_cfg: dict | None = None) -> str | None:
+    """Alert once per day when a station measures kite wind now AND it should last long enough to go."""
+    live_cfg = live_cfg or {}
     token = os.environ.get("IMS_TOKEN")
     stations = CALIB_INFO.get("stations", [])
     if not token or not stations or not sun or not in_hours(now, "daylight", sun):
+        return None
+    if state.get("live", "").startswith(f"{now:%Y-%m-%d}"):
         return None
     import calibrate
     best = None
@@ -511,21 +543,20 @@ def live_check(windows: list[Window], state: dict, now: datetime, sun: dict | No
         print(f"[live] {st['station']}: {v and round(v, 1)} kn")
         if v is not None and (best is None or v > best[0]):
             best = (v, st["station"])
-    if not best or best[0] < 15:
+    if not best or best[0] < live_cfg.get("min_kn", 15):
         return None
-    level = "17" if best[0] >= 17 else "15"
-    key = f"{now:%Y-%m-%d}:{level}"
-    done = state.get("live", "")
-    if done.startswith(f"{now:%Y-%m-%d}") and (done.endswith("17") or level == "15"):
+    until = wind_holds(hours or [], now, sun, live_cfg.get("session_hours", 2),
+                       live_cfg.get("travel_hours", 0.5), KITE_BOOST, best[0])
+    if not until:
+        print(f"[live] {best[0]:.0f} kn now, but not expected to last a session")
         return None
-    state["live"] = key
-    today_kite = [w for w in windows if w.activity == "kite" and w.start.date() == now.date()]
-    note = "התחזית צפתה את זה" if today_kite else "התחזית לא צפתה את זה, נלמד מזה בכיול הבא"
-    return f"🔴 רוח עכשיו: {best[0]:.0f} קשר ({best[1]}, ממוצע 30 דק')\n{note}"
+    state["live"] = f"{now:%Y-%m-%d}"
+    return f"🔴 רוח עכשיו: {best[0]:.0f} קשר ({best[1]})\nצפוי להחזיק עד בערך {until:%H:%M}, יש זמן להגיע ולגלוש"
 
 
 SPOT_NAMES: list[str] = []
 LAST_SUN: dict = {}
+KITE_HOURS: list = []
 
 
 def run(cfg: dict, fetcher=fetch, now: datetime | None = None, out_dir: Path = ROOT) -> list[Window]:
@@ -542,6 +573,8 @@ def run(cfg: dict, fetcher=fetch, now: datetime | None = None, out_dir: Path = R
     for spot_id, spot in cfg["spots"].items():
         hours, sun = spot_hours(spot, cfg, fetcher)
         LAST_SUN.update(sun)
+        if "kite" in spot.get("activities", []) and "points" in spot:
+            KITE_HOURS[:] = hours
         for act_id, a in cfg["activities"].items():
             if "activities" in spot and act_id not in spot["activities"]:
                 continue
@@ -561,7 +594,7 @@ def run(cfg: dict, fetcher=fetch, now: datetime | None = None, out_dir: Path = R
     if msg and (morning or n.get("intraday_updates", True)):
         notify(msg)
     if n.get("live_alerts", True):
-        live = live_check(all_windows, state, now, LAST_SUN)
+        live = live_check(all_windows, state, now, LAST_SUN, KITE_HOURS, n.get("live", {}))
         if live:
             notify(live)
     state_path.write_text(json.dumps(state, ensure_ascii=False, indent=1))

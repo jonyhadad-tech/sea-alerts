@@ -5,7 +5,11 @@ morning_hour: 6          # first run after this hour sends the full 7-day digest
 notifications:           # user asked for quiet: one message every 2 days, nothing in between
   digest_every_days: 2
   intraday_updates: false  # no "🔔 עדכון תחזית" between digests
-  live_alerts: false       # no "🔴 רוח עכשיו" pushes
+  live_alerts: true        # "🔴 רוח עכשיו" only when it's worth going now:
+  live:
+    min_kn: 15             #   station measures this now (30-min mean)
+    travel_hours: 0.5      #   time to get to the beach
+    session_hours: 2       #   forecast must keep the wind this long after arriving, before sunset
   accuracy_report: false   # calibration still runs daily, just silently
 confident_days: 3        # windows beyond this are tagged "מוקדם" (early heads-up)
 consensus_quantile: 0.75 # before calibration: lean high, coarse models under-read coastal wind
