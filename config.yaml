@@ -53,7 +53,7 @@ spots:
     shore_facing_deg: 270
     activities: [kite]
     overrides:
-      kite: {forbid_offshore: false, require_offshore: true}
+      kite: {forbid_offshore: false, require_offshore: true, wave_max_m: 0.6}   # rare combo: strong easterly + flat sea
 
 models:
   wind: [ecmwf_ifs025, icon_seamless, gfs_seamless, ukmo_seamless, meteofrance_seamless]
