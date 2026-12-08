@@ -1,6 +1,6 @@
 {
- "method": "windy-bias-v6",
- "updated": "2026-12-08T16:49",
+ "method": "windy-bias-v7",
+ "updated": "2026-12-08T16:53",
  "period": [
   "2026-09-08",
   "2026-12-07"
@@ -12,7 +12,7 @@
    "id": 178,
    "ch": 4,
    "km": 3.7,
-   "hours": 2160
+   "hours": 2184
   },
   {
    "point": "בית ינאי",
@@ -20,80 +20,90 @@
    "id": 46,
    "ch": 3,
    "km": 10.0,
-   "hours": 2160
+   "hours": 2184
   }
  ],
  "models": {
   "ecmwf_ifs025": {
    "a": 1.0,
-   "b": 3.76,
-   "mae_raw": 4.62,
-   "mae": 2.73,
-   "mae_windy": 2.73,
-   "kite_hits": "1/53",
-   "kite_alarms_ok": "6/12",
-   "n": 576,
-   "w": 0.85
+   "b": 3.92,
+   "mae_raw": 4.69,
+   "mae": 2.74,
+   "mae_windy": 2.74,
+   "kite_hits": "21/75",
+   "kite_alarms_ok": "27/35",
+   "n": 598,
+   "w": 0.86
   },
   "icon_seamless": {
    "a": 1.0,
-   "b": 4.56,
-   "mae_raw": 5.17,
-   "mae": 2.07,
-   "mae_windy": 2.07,
-   "kite_hits": "5/53",
-   "kite_alarms_ok": "8/8",
-   "n": 552,
-   "w": 1.48
+   "b": 4.68,
+   "mae_raw": 5.34,
+   "mae": 2.19,
+   "mae_windy": 2.19,
+   "kite_hits": "15/75",
+   "kite_alarms_ok": "18/18",
+   "n": 574,
+   "w": 1.35
   },
   "gfs_seamless": {
    "a": 1.0,
-   "b": 0.47,
-   "mae_raw": 2.75,
-   "mae": 2.72,
-   "mae_windy": 2.72,
-   "kite_hits": "5/53",
-   "kite_alarms_ok": "8/13",
-   "n": 753,
-   "w": 0.86
+   "b": 0.48,
+   "mae_raw": 2.74,
+   "mae": 2.71,
+   "mae_windy": 2.71,
+   "kite_hits": "27/75",
+   "kite_alarms_ok": "30/35",
+   "n": 775,
+   "w": 0.88
   },
   "ukmo_seamless": {
    "a": 1.0,
-   "b": 2.68,
-   "mae_raw": 3.63,
-   "mae": 2.54,
-   "mae_windy": 2.54,
-   "kite_hits": "3/53",
-   "kite_alarms_ok": "12/20",
-   "n": 596,
-   "w": 0.98
+   "b": 2.76,
+   "mae_raw": 3.67,
+   "mae": 2.52,
+   "mae_windy": 2.52,
+   "kite_hits": "25/75",
+   "kite_alarms_ok": "34/42",
+   "n": 618,
+   "w": 1.02
   },
   "meteofrance_seamless": {
    "a": 1.0,
-   "b": 1.39,
-   "mae_raw": 3.02,
-   "mae": 2.75,
-   "mae_windy": 2.75,
-   "kite_hits": "11/53",
-   "kite_alarms_ok": "16/23",
-   "n": 671,
-   "w": 0.84
+   "b": 1.38,
+   "mae_raw": 2.99,
+   "mae": 2.71,
+   "mae_windy": 2.71,
+   "kite_hits": "33/75",
+   "kite_alarms_ok": "38/45",
+   "n": 693,
+   "w": 0.88
   }
  },
  "kite_boost": {
-  "kn": 4.5,
-  "recall": "40/53",
-  "precision": "80/252",
-  "f2": 0.59,
-  "n_windy": 53
+  "kn": 4.0,
+  "recall": "59/75",
+  "precision": "95/222",
+  "f2": 0.67,
+  "n_windy": 75
  },
  "gust": {
   "threshold": 1.4,
   "gusty_factor": 1.4,
-  "recall": "7/7",
-  "precision": "7/20",
-  "f1": 0.52,
-  "n_windy": 21
+  "recall": "45/45",
+  "precision": "45/129",
+  "f05": 0.4,
+  "n_windy": 130
  },
- "sessions": []
+ "sessions": [
+  {
+   "date": "2026-12-07",
+   "point": "ת\"א",
+   "mean_kn": 21.6,
+   "max_gust_kn": 33.0,
+   "factor": 1.44,
+   "pred_factor": 1.55,
+   "feel": "מספיק רוח ל-9, מאוד גסטי וקופצני: חורים פתאומיים ומשבים חזקים. בגדול יום טוב, רוצה לדעת על ימים כאלה"
+  }
+ ]
 }
