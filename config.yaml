@@ -20,6 +20,8 @@ calibration:             # needs IMS_TOKEN secret; refreshed daily, report pushe
   kite_recall: 0.8      # catch at least 80% of the real 17+ kn hours
   hours: [7, 17]
   max_station_km: 15
+  gusty_factor: 1.4             # station gust ÷ mean from which an hour counts as gusty (7/12/2026 ≈ 1.45)
+  gust_threshold_default: 1.5   # models' gust÷mean for "💨 גסטי" until enough station data to learn it
   points:
     - {name: "ת\"א", lat: 32.09, lon: 34.77}
     - {name: "הרצליה", lat: 32.19, lon: 34.80}
@@ -72,6 +74,7 @@ activities:
     good_kn: 17                # 17+ = proper kite day
     wind_max_kn: null          # no upper limit
     extreme_kn: 30             # flag "⚠️ קיצוני" when wind reaches this
+    gust_tag: true             # flag "💨 גסטי": uneven wind with holes and sudden strong gusts
     forbid_offshore: true      # never mark offshore wind as suitable
     max_rain_mm_h: 4
     block_thunder: true

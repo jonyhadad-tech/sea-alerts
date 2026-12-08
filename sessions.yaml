@@ -1,0 +1,9 @@
+# Kite sessions the user reported — ground truth for tuning. calibrate.py looks up what the
+# station measured during each one (calibration.json → "sessions").
+# point = calibration point name (see config.yaml → calibration.points)
+- date: 2026-12-07
+  point: "ת\"א"
+  from: "15:30"
+  to: "17:00"
+  kite_m2: 9
+  feel: "מספיק רוח ל-9, מאוד גסטי וקופצני: חורים פתאומיים ומשבים חזקים. בגדול יום טוב, רוצה לדעת על ימים כאלה"

@@ -43,17 +43,19 @@ def nearest_wind_station(stations: list, lat: float, lon: float, max_km: float):
         loc = s.get("location") or {}
         if loc.get("latitude") is None:
             continue
-        ws = next((m for m in s.get("monitors", []) if m.get("name") == "WS" and m.get("active", True)), None)
+        mons = {m.get("name"): m for m in s.get("monitors", []) if m.get("active", True)}
+        ws = mons.get("WS")
         if not ws:
             continue
         d = _km(lat, lon, loc["latitude"], loc["longitude"])
         if d <= max_km and (best is None or d < best[3]):
-            best = (s["stationId"], ws["channelId"], s.get("name", "?"), d)
+            gust = mons.get("WSmax")
+            best = (s["stationId"], ws["channelId"], s.get("name", "?"), d, gust["channelId"] if gust else None)
     return best
 
 
-def observations(token: str, sid: int, ch: int, start: datetime, end: datetime) -> dict[str, float]:
-    """Hourly mean wind (kn) keyed 'YYYY-MM-DDTHH' (local time, as IMS returns it)."""
+def observations(token: str, sid: int, ch: int, start: datetime, end: datetime, agg=statistics.fmean) -> dict[str, float]:
+    """Hourly wind (kn) keyed 'YYYY-MM-DDTHH' (local time): mean by default, `agg=max` for gusts."""
     q = urllib.parse.urlencode({"from": f"{start:%Y/%m/%d}", "to": f"{end:%Y/%m/%d}"})
     data = _json(f"{IMS}/stations/{sid}/data/{ch}?{q}", {"Authorization": f"ApiToken {token}"})
     buckets: dict[str, list] = {}
@@ -64,25 +66,25 @@ def observations(token: str, sid: int, ch: int, start: datetime, end: datetime) 
         for c in rec.get("channels", []):
             if c.get("valid", True) and c.get("value") is not None:
                 buckets.setdefault(f"{t:%Y-%m-%dT%H}", []).append(c["value"] * MS_TO_KN)
-    return {k: statistics.fmean(v) for k, v in buckets.items()}
+    return {k: agg(v) for k, v in buckets.items()}
 
 
-def model_forecasts(lat, lon, models, start, end, tz) -> dict[str, dict[str, float]]:
+def model_forecasts(lat, lon, models, start, end, tz, var: str = "wind_speed_10m") -> dict[str, dict[str, float]]:
     q = urllib.parse.urlencode({
-        "latitude": lat, "longitude": lon, "hourly": "wind_speed_10m", "wind_speed_unit": "kn",
+        "latitude": lat, "longitude": lon, "hourly": var, "wind_speed_unit": "kn",
         "timezone": tz, "start_date": f"{start:%Y-%m-%d}", "end_date": f"{end:%Y-%m-%d}",
         "models": ",".join(models),
     })
     h = _json(f"{HIST}?{q}")["hourly"]
     out = {}
     for m in models:
-        series = h.get(f"wind_speed_10m_{m}") or (h.get("wind_speed_10m") if len(models) == 1 else None)
+        series = h.get(f"{var}_{m}") or (h.get(var) if len(models) == 1 else None)
         if series:
             out[m] = {t[:13]: v for t, v in zip(h["time"], series) if v is not None}
     return out
 
 
-METHOD = "windy-bias-v5"
+METHOD = "windy-bias-v6"
 KITE_KN = 17
 WINDY_KN = 10
 
@@ -118,16 +120,29 @@ def calibrate(cfg: dict, token: str, out_path: Path, today: datetime | None = No
     stations = _json(f"{IMS}/stations", {"Authorization": f"ApiToken {token}"})
     pairs: dict[str, list] = {m: [] for m in models}
     rows: list[tuple[float, dict]] = []      # (observed, {model: forecast}) per station-hour
+    gust_rows: list[tuple[float, float, float]] = []   # (obs mean, obs max gust, predicted gust factor)
+    per_point: dict[str, tuple] = {}
     used = []
     for p in c["points"]:
         st = nearest_wind_station(stations, p["lat"], p["lon"], c.get("max_station_km", 15))
         if not st:
             continue
-        sid, ch, name, dist = st
+        sid, ch, name, dist, gch = st
         obs = observations(token, sid, ch, start, end)
         fc = model_forecasts(p["lat"], p["lon"], models, start, end, cfg["timezone"])
         used.append({"point": p["name"], "station": name, "id": sid, "ch": ch, "km": round(dist, 1), "hours": len(obs)})
         h0, h1 = c.get("hours", [7, 17])
+        if gch is not None:
+            try:  # gusts are an extra; never lose the wind calibration over them
+                gobs = observations(token, sid, gch, start, end, agg=max)
+                gfc = model_forecasts(p["lat"], p["lon"], models, start, end, cfg["timezone"], "wind_gusts_10m")
+                pred = {k: f for k in obs if (f := gust_factor(
+                    {m: fc[m].get(k) for m in fc}, {m: gfc[m].get(k) for m in gfc})) is not None}
+                per_point[p["name"]] = (obs, gobs, pred)
+                gust_rows += [(obs[k], gobs[k], pred[k]) for k in obs
+                              if k in gobs and k in pred and h0 <= int(k[11:13]) <= h1]
+            except Exception as e:  # noqa: BLE001
+                print(f"[gust calibration skipped] {name}: {e}")
         for m, series in fc.items():
             for k, f in series.items():
                 if k in obs and h0 <= int(k[11:13]) <= h1:
@@ -145,7 +160,9 @@ def calibrate(cfg: dict, token: str, out_path: Path, today: datetime | None = No
             result[m]["w"] = round(inv[m] / mean, 2)
     calib = {"method": METHOD, "updated": today.isoformat(timespec="minutes"), "period": [f"{start:%Y-%m-%d}", f"{end:%Y-%m-%d}"],
              "stations": used, "models": result,
-             "kite_boost": kite_boost(rows, result, c.get("kite_recall", 0.8))}
+             "kite_boost": kite_boost(rows, result, c.get("kite_recall", 0.8)),
+             "gust": gust_calib(gust_rows, c.get("gusty_factor", 1.4)),
+             "sessions": session_check(per_point, start, end)}
     out_path.write_text(json.dumps(calib, ensure_ascii=False, indent=1))
     return calib
 
@@ -194,6 +211,68 @@ def kite_boost(rows, models: dict, target: float, level: float = KITE_KN, max_bo
             "f2": round(f2, 2), "n_windy": len(windy)}
 
 
+def gust_factor(wind: dict, gust: dict, min_kn: float = 5.0) -> float | None:
+    """Median over models of forecast gust / forecast mean wind (raw model values)."""
+    f = [gust[m] / w for m, w in wind.items() if w and w >= min_kn and gust.get(m)]
+    return statistics.median(f) if f else None
+
+
+GUST_LEVEL = 15   # judge gustiness only on kiteable hours
+
+
+def gust_calib(rows, gusty_factor: float) -> dict:
+    """Learn when the models' own gust/mean ratio means a really gusty day at the beach.
+
+    A gusty hour = the station's max gust is at least `gusty_factor` × its mean wind (7/12/2026,
+    "enough wind for a 9 but very gusty, holes and sudden strong gusts", measured about 1.45).
+    Models under-read gusts, so instead of trusting their numbers we pick the threshold on their
+    ratio that best separates gusty from steady hours (F1), and re-learn it every day.
+    """
+    windy = [(o, g, p) for o, g, p in rows if o >= GUST_LEVEL]
+    gusty = [p for o, g, p in windy if g / o >= gusty_factor]
+    if len(gusty) < 5 or len(windy) - len(gusty) < 5:
+        return {"threshold": None, "gusty_factor": gusty_factor, "n_windy": len(windy), "n_gusty": len(gusty),
+                "note": "not enough windy hours yet"}
+
+    def score(t):
+        tagged = [g / o >= gusty_factor for o, g, p in windy if p >= t]
+        hits = sum(p >= t for p in gusty)
+        prec = sum(tagged) / len(tagged) if tagged else 0.0
+        rec = hits / len(gusty)
+        return (2 * prec * rec / (prec + rec) if prec + rec else 0.0), hits, sum(tagged), len(tagged)
+
+    best = max(((score(t / 100), t / 100) for t in range(110, 201, 5)), key=lambda r: (round(r[0][0], 3), -r[1]))
+    (f1, hits, good, n_tag), t = best
+    return {"threshold": t, "gusty_factor": gusty_factor, "recall": f"{hits}/{len(gusty)}",
+            "precision": f"{good}/{n_tag}", "f1": round(f1, 2), "n_windy": len(windy)}
+
+
+def session_check(per_point: dict, start: datetime, end: datetime) -> list[dict]:
+    """What the station measured during each kite session the user logged in sessions.yaml."""
+    path = Path(__file__).parent / "sessions.yaml"
+    if not path.exists():
+        return []
+    import yaml
+    out = []
+    for s in yaml.safe_load(path.read_text(encoding="utf-8")) or []:
+        day = str(s["date"])
+        if not (f"{start:%Y-%m-%d}" <= day <= f"{end:%Y-%m-%d}") or s.get("point") not in per_point:
+            continue
+        obs, gobs, pred = per_point[s["point"]]
+        h0, h1 = int(s["from"][:2]), int(s["to"][:2]) - (s["to"][3:] == "00")
+        keys = [f"{day}T{h:02d}" for h in range(h0, h1 + 1)]
+        m = [obs[k] for k in keys if k in obs]
+        g = [gobs[k] for k in keys if k in gobs]
+        p = [pred[k] for k in keys if k in pred]
+        if m:
+            out.append({"date": day, "point": s["point"], "mean_kn": round(statistics.fmean(m), 1),
+                        "max_gust_kn": round(max(g), 1) if g else None,
+                        "factor": round(statistics.fmean(gg / mm for gg, mm in zip(g, m)), 2) if g else None,
+                        "pred_factor": round(statistics.fmean(p), 2) if p else None,
+                        "feel": s.get("feel", "")})
+    return out
+
+
 def summary(calib: dict) -> str:
     lines = [f"📊 דוח דיוק (מול תחנות IMS, {calib['period'][0]} עד {calib['period'][1]})"]
     for m, r in sorted(calib["models"].items(), key=lambda kv: kv[1]["mae_windy"]):
@@ -203,6 +282,10 @@ def summary(calib: dict) -> str:
     if kb.get("recall"):
         lines.append(f"🪁 תוספת קייט: +{kb['kn']} קשר · תופס {kb['recall']} שעות 17+ · "
                      f"התראות שהתממשו (15+): {kb['precision']}")
+    g = calib.get("gust", {})
+    if g.get("threshold"):
+        lines.append(f"💨 גסטי: יחס משב/ממוצע במודלים ≥ {g['threshold']} · תופס {g['recall']} שעות גסטיות · "
+                     f"מתוך התיוגים נכונים {g['precision']}")
     lines.append("תחנות: " + ", ".join(f"{s['station']} ({s['km']} ק\"מ)" for s in calib["stations"]))
     return "\n".join(lines)
 

@@ -70,6 +70,7 @@ def median(values) -> float | None:
 
 QUANTILE = 0.5
 KITE_BOOST = 0.0
+GUST_T: float | None = None   # models' gust/mean ratio from which a kite window is tagged "💨 גסטי"
 CALIB_INFO: dict = {}
 CALIB: dict[str, dict] = {}   # model -> {"a", "b", "w"} learned from live stations
 
@@ -126,6 +127,7 @@ class Hour:
     wave: float | None
     swell: float | None
     swell_period: float | None
+    gust_factor: float | None = None        # models' gust / mean wind (raw), for the gusty tag
     wind_med: float | None = field(init=False)
     point: str = ""
 
@@ -163,8 +165,15 @@ def build_hours(weather: dict, marine: dict, cfg: dict) -> list[Hour]:
             wave=median(mcol(wave)),
             swell=median(mcol(swell)),
             swell_period=median(mcol(period)),
+            gust_factor=gust_ratio({m: s[i] for m, s in wind.items()}, {m: s[i] for m, s in gust.items()}),
         ))
     return hours
+
+
+def gust_ratio(wind: dict, gust: dict, min_kn: float = 5.0) -> float | None:
+    """Median over models of gust / mean wind. Same definition as calibrate.gust_factor."""
+    f = [gust[m] / w for m, w in wind.items() if w and w >= min_kn and gust.get(m)]
+    return statistics.median(f) if f else None
 
 
 # ---------- classification ----------
@@ -246,6 +255,7 @@ class Window:
     early: bool = False
     good_kn: float | None = None    # below this (but above the alert floor) the day is "borderline"
     boost: float = 0.0              # learned kite correction (kn) added to the consensus
+    gusty: bool = False             # models expect a gusty, uneven day (threshold learned vs stations)
 
     def winds(self) -> list[float]:
         return [h.wind_med + self.boost for h in self.hours if h.wind_med is not None]
@@ -278,6 +288,8 @@ class Window:
         flags = ""
         if self.extreme_kn and max(winds) >= self.extreme_kn:
             flags += " · ⚠️ קיצוני"
+        if self.gusty:
+            flags += " · 💨 גסטי"
         if self.offshore:
             flags += " · offshore"
         if self.early:
@@ -291,6 +303,11 @@ CONF_GOOD = 0.7
 def rng(vals, digits) -> str:
     lo, hi = round(min(vals), digits), round(max(vals), digits)
     return f"{lo:.{digits}f}" if lo == hi else f"{lo:.{digits}f}–{hi:.{digits}f}"
+
+
+def is_gusty(hs: list[Hour], a: dict) -> bool:
+    f = [h.gust_factor for h in hs if h.gust_factor is not None]
+    return bool(a.get("gust_tag") and GUST_T and f and statistics.median(f) >= GUST_T)
 
 
 def find_windows(hours, act_id, a, spot, cfg, sun, now) -> list[Window]:
@@ -317,7 +334,7 @@ def find_windows(hours, act_id, a, spot, cfg, sun, now) -> list[Window]:
                                   sum(sc for _, sc in seg) / len(seg), spot["name"], a.get("extreme_kn"),
                                   ("forbid_offshore" in a or "require_offshore" in a) and any(is_offshore(h.direction, spot["shore_facing_deg"]) for h in hs),
                                   hs[0].t > now + timedelta(days=cfg.get("confident_days", cfg["horizon_days"])),
-                                  a.get("good_kn"), a.get("boost", 0.0)))
+                                  a.get("good_kn"), a.get("boost", 0.0), is_gusty(hs, a)))
         run.clear()
 
     for i, h in enumerate(hours):
@@ -384,6 +401,8 @@ def digest_line(w: Window, is_new: bool) -> str:
     tags = [w.tag()]
     if w.extreme_kn and max(winds) >= w.extreme_kn:
         tags.append("⚠️ קיצוני")
+    if w.gusty:
+        tags.append("💨 גסטי")
     if w.offshore:
         tags.append("offshore")
     if w.early:
@@ -449,7 +468,7 @@ def load_calibration(cfg: dict, out_dir: Path, now: datetime):
     path = out_dir / "calibration.json"
     token = os.environ.get("IMS_TOKEN")
     calib = json.loads(path.read_text()) if path.exists() else None
-    stale = (not calib or calib.get("method") != "windy-bias-v5"
+    stale = (not calib or calib.get("method") != "windy-bias-v6"
              or datetime.fromisoformat(calib["updated"]) < now - timedelta(hours=20))
     if token and "calibration" in cfg and stale:
         try:
@@ -462,8 +481,9 @@ def load_calibration(cfg: dict, out_dir: Path, now: datetime):
                 notify(calibrate.summary(calib))
         except Exception as e:  # noqa: BLE001
             print(f"[calibration skipped] {e}")
-    global KITE_BOOST, CALIB_INFO
+    global KITE_BOOST, CALIB_INFO, GUST_T
     CALIB_INFO = calib or {}
+    GUST_T = CALIB_INFO.get("gust", {}).get("threshold") or cfg.get("calibration", {}).get("gust_threshold_default")
     CALIB = CALIB_INFO.get("models", {})
     KITE_BOOST = float(CALIB_INFO.get("kite_boost", {}).get("kn", 0.0))
     QUANTILE = cfg.get("calibrated_quantile", 0.5) if CALIB else cfg.get("consensus_quantile", 0.5)

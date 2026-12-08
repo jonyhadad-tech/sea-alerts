@@ -11,6 +11,7 @@ Multi-model wind/wave forecast (Open-Meteo) → activity windows (kite, spearfis
 
 ## Tuning
 All thresholds, spots and models are in `config.yaml`.
+Log real kite sessions in `sessions.yaml`: the daily calibration records what the station measured during each one (`calibration.json` → `sessions`).
 
 ## Test
 `python -m pytest tests`
