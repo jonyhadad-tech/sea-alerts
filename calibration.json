@@ -1,6 +1,6 @@
 {
- "method": "windy-bias-v7",
- "updated": "2026-12-08T16:53",
+ "method": "windy-bias-v8",
+ "updated": "2026-12-08T16:56",
  "period": [
   "2026-09-08",
   "2026-12-07"
@@ -88,12 +88,16 @@
   "n_windy": 75
  },
  "gust": {
-  "threshold": 1.4,
+  "rule": "rain",
+  "threshold": 0.1,
   "gusty_factor": 1.4,
-  "recall": "45/45",
-  "precision": "45/129",
-  "f05": 0.4,
-  "n_windy": 130
+  "n_windy": 130,
+  "n_gusty": 45,
+  "base_rate": 0.35,
+  "recall": "29/45",
+  "precision": "29/39",
+  "lift": 2.15,
+  "f05": 0.72
  },
  "sessions": [
   {
@@ -102,7 +106,8 @@
    "mean_kn": 21.6,
    "max_gust_kn": 33.0,
    "factor": 1.44,
-   "pred_factor": 1.55,
+   "pred_ratio": 1.55,
+   "pred_rain_mm": 0.1,
    "feel": "מספיק רוח ל-9, מאוד גסטי וקופצני: חורים פתאומיים ומשבים חזקים. בגדול יום טוב, רוצה לדעת על ימים כאלה"
   }
  ]
