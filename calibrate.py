@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import math
 import statistics
+import time
 import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
@@ -23,10 +24,16 @@ IST = timezone(timedelta(hours=2))
 LOCAL = ZoneInfo("Asia/Jerusalem")
 
 
-def _json(url: str, headers: dict | None = None) -> dict | list:
+def _json(url: str, headers: dict | None = None, tries: int = 3) -> dict | list:
     req = urllib.request.Request(url, headers=headers or {})
-    with urllib.request.urlopen(req, timeout=45) as r:
-        return json.load(r)
+    for attempt in range(tries):   # IMS times out now and then
+        try:
+            with urllib.request.urlopen(req, timeout=45) as r:
+                return json.load(r)
+        except (OSError, ValueError):
+            if attempt == tries - 1:
+                raise
+            time.sleep(5 * (attempt + 1))
 
 
 def _km(lat1, lon1, lat2, lon2) -> float:
@@ -56,8 +63,10 @@ def nearest_wind_station(stations: list, lat: float, lon: float, max_km: float):
 
 def observations(token: str, sid: int, ch: int, start: datetime, end: datetime, agg=statistics.fmean) -> dict[str, float]:
     """Hourly wind (kn) keyed 'YYYY-MM-DDTHH' (local time): mean by default, `agg=max` for gusts."""
-    q = urllib.parse.urlencode({"from": f"{start:%Y/%m/%d}", "to": f"{end:%Y/%m/%d}"})
+    # IMS "to" is exclusive: ask one day more, then drop anything after `end`
+    q = urllib.parse.urlencode({"from": f"{start:%Y/%m/%d}", "to": f"{end + timedelta(days=1):%Y/%m/%d}"})
     data = _json(f"{IMS}/stations/{sid}/data/{ch}?{q}", {"Authorization": f"ApiToken {token}"})
+    last = f"{end:%Y-%m-%d}"
     buckets: dict[str, list] = {}
     for rec in data.get("data", []) if isinstance(data, dict) else []:
         # IMS stamps are always Israel *standard* time (UTC+2); convert to local clock time (DST-aware)
@@ -65,7 +74,8 @@ def observations(token: str, sid: int, ch: int, start: datetime, end: datetime, 
         t = (t if t.tzinfo else t.replace(tzinfo=IST)).astimezone(LOCAL)
         for c in rec.get("channels", []):
             if c.get("valid", True) and c.get("value") is not None:
-                buckets.setdefault(f"{t:%Y-%m-%dT%H}", []).append(c["value"] * MS_TO_KN)
+                if f"{t:%Y-%m-%d}" <= last:
+                    buckets.setdefault(f"{t:%Y-%m-%dT%H}", []).append(c["value"] * MS_TO_KN)
     return {k: agg(v) for k, v in buckets.items()}
 
 
@@ -84,7 +94,7 @@ def model_forecasts(lat, lon, models, start, end, tz, var: str = "wind_speed_10m
     return out
 
 
-METHOD = "windy-bias-v6"
+METHOD = "windy-bias-v7"
 KITE_KN = 17
 WINDY_KN = 10
 
@@ -218,6 +228,7 @@ def gust_factor(wind: dict, gust: dict, min_kn: float = 5.0) -> float | None:
 
 
 GUST_LEVEL = 15   # judge gustiness only on kiteable hours
+MIN_GUSTY = 15    # below this many gusty/steady hours, keep config's default threshold
 
 
 def gust_calib(rows, gusty_factor: float) -> dict:
@@ -226,11 +237,12 @@ def gust_calib(rows, gusty_factor: float) -> dict:
     A gusty hour = the station's max gust is at least `gusty_factor` × its mean wind (7/12/2026,
     "enough wind for a 9 but very gusty, holes and sudden strong gusts", measured about 1.45).
     Models under-read gusts, so instead of trusting their numbers we pick the threshold on their
-    ratio that best separates gusty from steady hours (F1), and re-learn it every day.
+    ratio that best separates gusty from steady hours, and re-learn it every day. Precision counts
+    double (F0.5): a tag that shows up on every windy day tells nothing.
     """
     windy = [(o, g, p) for o, g, p in rows if o >= GUST_LEVEL]
     gusty = [p for o, g, p in windy if g / o >= gusty_factor]
-    if len(gusty) < 5 or len(windy) - len(gusty) < 5:
+    if len(gusty) < MIN_GUSTY or len(windy) - len(gusty) < MIN_GUSTY:
         return {"threshold": None, "gusty_factor": gusty_factor, "n_windy": len(windy), "n_gusty": len(gusty),
                 "note": "not enough windy hours yet"}
 
@@ -239,12 +251,12 @@ def gust_calib(rows, gusty_factor: float) -> dict:
         hits = sum(p >= t for p in gusty)
         prec = sum(tagged) / len(tagged) if tagged else 0.0
         rec = hits / len(gusty)
-        return (2 * prec * rec / (prec + rec) if prec + rec else 0.0), hits, sum(tagged), len(tagged)
+        return (1.25 * prec * rec / (0.25 * prec + rec) if prec + rec else 0.0), hits, sum(tagged), len(tagged)
 
     best = max(((score(t / 100), t / 100) for t in range(110, 201, 5)), key=lambda r: (round(r[0][0], 3), -r[1]))
-    (f1, hits, good, n_tag), t = best
+    (f05, hits, good, n_tag), t = best
     return {"threshold": t, "gusty_factor": gusty_factor, "recall": f"{hits}/{len(gusty)}",
-            "precision": f"{good}/{n_tag}", "f1": round(f1, 2), "n_windy": len(windy)}
+            "precision": f"{good}/{n_tag}", "f05": round(f05, 2), "n_windy": len(windy)}
 
 
 def session_check(per_point: dict, start: datetime, end: datetime) -> list[dict]:
