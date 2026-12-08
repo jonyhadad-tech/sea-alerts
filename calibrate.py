@@ -94,7 +94,7 @@ def model_forecasts(lat, lon, models, start, end, tz, var: str = "wind_speed_10m
     return out
 
 
-METHOD = "windy-bias-v7"
+METHOD = "windy-bias-v8"
 KITE_KN = 17
 WINDY_KN = 10
 
@@ -146,8 +146,13 @@ def calibrate(cfg: dict, token: str, out_path: Path, today: datetime | None = No
             try:  # gusts are an extra; never lose the wind calibration over them
                 gobs = observations(token, sid, gch, start, end, agg=max)
                 gfc = model_forecasts(p["lat"], p["lon"], models, start, end, cfg["timezone"], "wind_gusts_10m")
-                pred = {k: f for k in obs if (f := gust_factor(
-                    {m: fc[m].get(k) for m in fc}, {m: gfc[m].get(k) for m in gfc})) is not None}
+                rfc = model_forecasts(p["lat"], p["lon"], models, start, end, cfg["timezone"], "precipitation")
+                pred = {}   # per hour: the forecast features a gusty-day rule may use
+                for k in obs:
+                    ratio = gust_factor({m: fc[m].get(k) for m in fc}, {m: gfc[m].get(k) for m in gfc})
+                    rain = [rfc[m][k] for m in rfc if rfc[m].get(k) is not None]
+                    if ratio is not None or rain:
+                        pred[k] = {"ratio": ratio, "rain": statistics.median(rain) if rain else None}
                 per_point[p["name"]] = (obs, gobs, pred)
                 gust_rows += [(obs[k], gobs[k], pred[k]) for k in obs
                               if k in gobs and k in pred and h0 <= int(k[11:13]) <= h1]
@@ -231,32 +236,47 @@ GUST_LEVEL = 15   # judge gustiness only on kiteable hours
 MIN_GUSTY = 15    # below this many gusty/steady hours, keep config's default threshold
 
 
+GUST_RULES = {   # forecast feature -> thresholds to try; an hour is flagged when feature >= threshold
+    "ratio": [t / 100 for t in range(120, 201, 5)],   # models' gust / mean wind
+    "rain": [0.1, 0.2, 0.3, 0.5, 1.0, 2.0],            # showers: post-frontal, convective, gusty
+}
+MIN_LIFT = 1.3   # a rule must flag gusty hours this much more often than chance, or no tag at all
+
+
 def gust_calib(rows, gusty_factor: float) -> dict:
-    """Learn when the models' own gust/mean ratio means a really gusty day at the beach.
+    """Learn which forecast signal, if any, predicts a really gusty day at the beach.
 
     A gusty hour = the station's max gust is at least `gusty_factor` × its mean wind (7/12/2026,
-    "enough wind for a 9 but very gusty, holes and sudden strong gusts", measured about 1.45).
-    Models under-read gusts, so instead of trusting their numbers we pick the threshold on their
-    ratio that best separates gusty from steady hours, and re-learn it every day. Precision counts
-    double (F0.5): a tag that shows up on every windy day tells nothing.
+    "enough wind for a 9 but very gusty, holes and sudden strong gusts", measured 1.44).
+    We try each rule in GUST_RULES on the windy hours, score it with F0.5 (precision counts double:
+    a tag that shows up on every windy day tells nothing), and keep the best one only if its
+    precision beats the base rate by MIN_LIFT. Re-learned every day as data accumulates.
     """
     windy = [(o, g, p) for o, g, p in rows if o >= GUST_LEVEL]
-    gusty = [p for o, g, p in windy if g / o >= gusty_factor]
-    if len(gusty) < MIN_GUSTY or len(windy) - len(gusty) < MIN_GUSTY:
-        return {"threshold": None, "gusty_factor": gusty_factor, "n_windy": len(windy), "n_gusty": len(gusty),
-                "note": "not enough windy hours yet"}
-
-    def score(t):
-        tagged = [g / o >= gusty_factor for o, g, p in windy if p >= t]
-        hits = sum(p >= t for p in gusty)
-        prec = sum(tagged) / len(tagged) if tagged else 0.0
-        rec = hits / len(gusty)
-        return (1.25 * prec * rec / (0.25 * prec + rec) if prec + rec else 0.0), hits, sum(tagged), len(tagged)
-
-    best = max(((score(t / 100), t / 100) for t in range(110, 201, 5)), key=lambda r: (round(r[0][0], 3), -r[1]))
-    (f05, hits, good, n_tag), t = best
-    return {"threshold": t, "gusty_factor": gusty_factor, "recall": f"{hits}/{len(gusty)}",
-            "precision": f"{good}/{n_tag}", "f05": round(f05, 2), "n_windy": len(windy)}
+    gusty = [g / o >= gusty_factor for o, g, p in windy]
+    base = {"gusty_factor": gusty_factor, "n_windy": len(windy), "n_gusty": sum(gusty),
+            "base_rate": round(sum(gusty) / len(windy), 2) if windy else None}
+    if sum(gusty) < MIN_GUSTY or len(windy) - sum(gusty) < MIN_GUSTY:
+        return {"rule": None, **base, "note": "not enough windy hours yet"}
+    rate = sum(gusty) / len(windy)
+    best = None
+    for name, ts in GUST_RULES.items():
+        for t in ts:
+            flag = [(p.get(name) or 0) >= t for o, g, p in windy]
+            n_tag = sum(flag)
+            if n_tag < 5:
+                continue
+            good = sum(f and y for f, y in zip(flag, gusty))
+            prec, rec = good / n_tag, good / sum(gusty)
+            f05 = 1.25 * prec * rec / (0.25 * prec + rec) if good else 0.0
+            if best is None or f05 > best[0]:
+                best = (f05, name, t, good, n_tag, prec)
+    if not best or best[5] < rate * MIN_LIFT:
+        return {"rule": None, **base, "note": "no forecast signal beats chance yet",
+                "best_tried": best and {"rule": best[1], "threshold": best[2], "precision": f"{best[3]}/{best[4]}"}}
+    f05, name, t, good, n_tag, prec = best
+    return {"rule": name, "threshold": t, **base, "recall": f"{good}/{sum(gusty)}",
+            "precision": f"{good}/{n_tag}", "lift": round(prec / rate, 2), "f05": round(f05, 2)}
 
 
 def session_check(per_point: dict, start: datetime, end: datetime) -> list[dict]:
@@ -275,12 +295,14 @@ def session_check(per_point: dict, start: datetime, end: datetime) -> list[dict]
         keys = [f"{day}T{h:02d}" for h in range(h0, h1 + 1)]
         m = [obs[k] for k in keys if k in obs]
         g = [gobs[k] for k in keys if k in gobs]
-        p = [pred[k] for k in keys if k in pred]
+        p = [pred[k]["ratio"] for k in keys if pred.get(k, {}).get("ratio") is not None]
+        r = [pred[k]["rain"] for k in keys if pred.get(k, {}).get("rain") is not None]
         if m:
             out.append({"date": day, "point": s["point"], "mean_kn": round(statistics.fmean(m), 1),
                         "max_gust_kn": round(max(g), 1) if g else None,
                         "factor": round(statistics.fmean(gg / mm for gg, mm in zip(g, m)), 2) if g else None,
-                        "pred_factor": round(statistics.fmean(p), 2) if p else None,
+                        "pred_ratio": round(statistics.fmean(p), 2) if p else None,
+                        "pred_rain_mm": round(statistics.fmean(r), 2) if r else None,
                         "feel": s.get("feel", "")})
     return out
 
@@ -295,9 +317,9 @@ def summary(calib: dict) -> str:
         lines.append(f"🪁 תוספת קייט: +{kb['kn']} קשר · תופס {kb['recall']} שעות 17+ · "
                      f"התראות שהתממשו (15+): {kb['precision']}")
     g = calib.get("gust", {})
-    if g.get("threshold"):
-        lines.append(f"💨 גסטי: יחס משב/ממוצע במודלים ≥ {g['threshold']} · תופס {g['recall']} שעות גסטיות · "
-                     f"מתוך התיוגים נכונים {g['precision']}")
+    if g.get("rule"):
+        lines.append(f"💨 גסטי: {g['rule']} ≥ {g['threshold']} · תופס {g['recall']} שעות גסטיות · "
+                     f"מתוך התיוגים נכונים {g['precision']} (פי {g['lift']} מניחוש)")
     lines.append("תחנות: " + ", ".join(f"{s['station']} ({s['km']} ק\"מ)" for s in calib["stations"]))
     return "\n".join(lines)
 

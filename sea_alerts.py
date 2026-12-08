@@ -70,7 +70,7 @@ def median(values) -> float | None:
 
 QUANTILE = 0.5
 KITE_BOOST = 0.0
-GUST_T: float | None = None   # models' gust/mean ratio from which a kite window is tagged "💨 גסטי"
+GUST_RULE: tuple | None = None   # (feature, threshold) learned vs stations for the "💨 גסטי" tag; None = no tag
 CALIB_INFO: dict = {}
 CALIB: dict[str, dict] = {}   # model -> {"a", "b", "w"} learned from live stations
 
@@ -305,9 +305,16 @@ def rng(vals, digits) -> str:
     return f"{lo:.{digits}f}" if lo == hi else f"{lo:.{digits}f}–{hi:.{digits}f}"
 
 
+def gust_feature(h: Hour, name: str) -> float | None:
+    return {"ratio": h.gust_factor, "rain": h.rain}.get(name)
+
+
 def is_gusty(hs: list[Hour], a: dict) -> bool:
-    f = [h.gust_factor for h in hs if h.gust_factor is not None]
-    return bool(a.get("gust_tag") and GUST_T and f and statistics.median(f) >= GUST_T)
+    """Tag when at least a third of the window's hours meet the learned hourly rule."""
+    if not (a.get("gust_tag") and GUST_RULE):
+        return False
+    name, t = GUST_RULE
+    return sum((gust_feature(h, name) or 0) >= t for h in hs) * 3 >= len(hs)
 
 
 def find_windows(hours, act_id, a, spot, cfg, sun, now) -> list[Window]:
@@ -468,7 +475,7 @@ def load_calibration(cfg: dict, out_dir: Path, now: datetime):
     path = out_dir / "calibration.json"
     token = os.environ.get("IMS_TOKEN")
     calib = json.loads(path.read_text()) if path.exists() else None
-    stale = (not calib or calib.get("method") != "windy-bias-v7"
+    stale = (not calib or calib.get("method") != "windy-bias-v8"
              or datetime.fromisoformat(calib["updated"]) < now - timedelta(hours=20))
     if token and "calibration" in cfg and stale:
         try:
@@ -481,9 +488,10 @@ def load_calibration(cfg: dict, out_dir: Path, now: datetime):
                 notify(calibrate.summary(calib))
         except Exception as e:  # noqa: BLE001
             print(f"[calibration skipped] {e}")
-    global KITE_BOOST, CALIB_INFO, GUST_T
+    global KITE_BOOST, CALIB_INFO, GUST_RULE
     CALIB_INFO = calib or {}
-    GUST_T = CALIB_INFO.get("gust", {}).get("threshold") or cfg.get("calibration", {}).get("gust_threshold_default")
+    g = CALIB_INFO.get("gust", {})
+    GUST_RULE = (g["rule"], g["threshold"]) if g.get("rule") else None
     CALIB = CALIB_INFO.get("models", {})
     KITE_BOOST = float(CALIB_INFO.get("kite_boost", {}).get("kn", 0.0))
     QUANTILE = cfg.get("calibrated_quantile", 0.5) if CALIB else cfg.get("consensus_quantile", 0.5)

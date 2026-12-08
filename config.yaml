@@ -20,8 +20,8 @@ calibration:             # needs IMS_TOKEN secret; refreshed daily, report pushe
   kite_recall: 0.8      # catch at least 80% of the real 17+ kn hours
   hours: [7, 17]
   max_station_km: 15
-  gusty_factor: 1.4             # station gust ÷ mean from which an hour counts as gusty (7/12/2026 ≈ 1.45)
-  gust_threshold_default: 1.6   # models' gust÷mean for "💨 גסטי" until enough station data to learn it
+  gusty_factor: 1.4             # station gust ÷ mean from which an hour counts as gusty (7/12/2026: 1.44)
+                                # "💨 גסטי" shows only once calibration finds a forecast signal for it
   points:
     - {name: "ת\"א", lat: 32.09, lon: 34.77}
     - {name: "הרצליה", lat: 32.19, lon: 34.80}
