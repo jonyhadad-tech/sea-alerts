@@ -1,9 +1,9 @@
 {
  "method": "windy-bias-v8",
- "updated": "2026-12-08T16:56",
+ "updated": "2026-12-09T12:56",
  "period": [
-  "2026-09-08",
-  "2026-12-07"
+  "2026-09-09",
+  "2026-12-08"
  ],
  "stations": [
   {
@@ -26,78 +26,78 @@
  "models": {
   "ecmwf_ifs025": {
    "a": 1.0,
-   "b": 3.92,
+   "b": 3.9,
    "mae_raw": 4.69,
-   "mae": 2.74,
-   "mae_windy": 2.74,
-   "kite_hits": "21/75",
-   "kite_alarms_ok": "27/35",
-   "n": 598,
-   "w": 0.86
+   "mae": 2.73,
+   "mae_windy": 2.73,
+   "kite_hits": "24/81",
+   "kite_alarms_ok": "30/38",
+   "n": 611,
+   "w": 0.87
   },
   "icon_seamless": {
    "a": 1.0,
-   "b": 4.68,
-   "mae_raw": 5.34,
-   "mae": 2.19,
-   "mae_windy": 2.19,
-   "kite_hits": "15/75",
-   "kite_alarms_ok": "18/18",
-   "n": 574,
-   "w": 1.35
+   "b": 4.79,
+   "mae_raw": 5.4,
+   "mae": 2.2,
+   "mae_windy": 2.2,
+   "kite_hits": "16/81",
+   "kite_alarms_ok": "19/19",
+   "n": 587,
+   "w": 1.34
   },
   "gfs_seamless": {
    "a": 1.0,
-   "b": 0.48,
-   "mae_raw": 2.74,
-   "mae": 2.71,
-   "mae_windy": 2.71,
-   "kite_hits": "27/75",
-   "kite_alarms_ok": "30/35",
-   "n": 775,
-   "w": 0.88
+   "b": 0.54,
+   "mae_raw": 2.76,
+   "mae": 2.73,
+   "mae_windy": 2.73,
+   "kite_hits": "29/81",
+   "kite_alarms_ok": "32/39",
+   "n": 786,
+   "w": 0.87
   },
   "ukmo_seamless": {
    "a": 1.0,
-   "b": 2.76,
-   "mae_raw": 3.67,
-   "mae": 2.52,
-   "mae_windy": 2.52,
-   "kite_hits": "25/75",
-   "kite_alarms_ok": "34/42",
-   "n": 618,
-   "w": 1.02
+   "b": 2.79,
+   "mae_raw": 3.68,
+   "mae": 2.51,
+   "mae_windy": 2.51,
+   "kite_hits": "30/81",
+   "kite_alarms_ok": "39/47",
+   "n": 631,
+   "w": 1.03
   },
   "meteofrance_seamless": {
    "a": 1.0,
    "b": 1.38,
-   "mae_raw": 2.99,
-   "mae": 2.71,
-   "mae_windy": 2.71,
-   "kite_hits": "33/75",
-   "kite_alarms_ok": "38/45",
-   "n": 693,
-   "w": 0.88
+   "mae_raw": 2.96,
+   "mae": 2.69,
+   "mae_windy": 2.69,
+   "kite_hits": "39/81",
+   "kite_alarms_ok": "44/52",
+   "n": 706,
+   "w": 0.9
   }
  },
  "kite_boost": {
   "kn": 4.0,
-  "recall": "59/75",
-  "precision": "95/222",
-  "f2": 0.67,
-  "n_windy": 75
+  "recall": "65/81",
+  "precision": "105/245",
+  "f2": 0.68,
+  "n_windy": 81
  },
  "gust": {
   "rule": "rain",
   "threshold": 0.1,
   "gusty_factor": 1.4,
-  "n_windy": 130,
-  "n_gusty": 45,
-  "base_rate": 0.35,
-  "recall": "29/45",
+  "n_windy": 140,
+  "n_gusty": 55,
+  "base_rate": 0.39,
+  "recall": "29/55",
   "precision": "29/39",
-  "lift": 2.15,
-  "f05": 0.72
+  "lift": 1.89,
+  "f05": 0.69
  },
  "sessions": [
   {
