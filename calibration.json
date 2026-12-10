@@ -1,6 +1,6 @@
 {
- "method": "windy-bias-v10",
- "updated": "2026-12-10T13:51",
+ "method": "windy-bias-v11",
+ "updated": "2026-12-10T14:34",
  "period": [
   "2026-09-10",
   "2026-12-09"
@@ -268,12 +268,12 @@
    {
     "pts": "all",
     "boost": 4.0,
-    "floor": 15,
-    "min_h": 2,
+    "floor": 17,
+    "min_h": 3,
     "kite": 12,
-    "kiteable": 20,
-    "alerts": 64,
-    "false": 44
+    "kiteable": 16,
+    "alerts": 23,
+    "false": 7
    }
   ]
  }
