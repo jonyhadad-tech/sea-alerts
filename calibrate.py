@@ -94,7 +94,7 @@ def model_forecasts(lat, lon, models, start, end, tz, var: str = "wind_speed_10m
     return out
 
 
-METHOD = "windy-bias-v10"
+METHOD = "windy-bias-v11"
 KITE_KN = 17
 WINDY_KN = 10
 
@@ -196,7 +196,9 @@ def calibrate(cfg: dict, token: str, out_path: Path, today: datetime | None = No
                         for m in fc if m in result and fc[m].get(k) is not None]
                 if vals:
                     cons[name][k] = _wmedian(vals)
-        calib["backtest"] = backtest_grid(cons, bt_obs, h0, h1 - 1)
+        k = cfg["activities"]["kite"]
+        calib["backtest"] = backtest_grid(cons, bt_obs, h0, h1 - 1, calib["kite_boost"].get("kn", 0.0),
+                                          k.get("wind_min_kn", 17), k.get("min_hours", 3))
     except Exception as e:  # noqa: BLE001
         print(f"[backtest skipped] {e}")
     out_path.write_text(json.dumps(calib, ensure_ascii=False, indent=1))
@@ -357,7 +359,7 @@ def latest_reading(token: str, sid: int, ch: int, now: datetime) -> float | None
     return statistics.fmean(vals) if vals else None
 
 
-# ---------- backtest: current kite logic vs proposed (10/12/2026 false alarm) ----------
+# ---------- day-level backtest of the kite alert, refreshed with every calibration ----------
 
 def _runs(hours: list[str], ok) -> int:
     """Longest run of consecutive hours where ok(hour) holds."""
@@ -374,89 +376,7 @@ def _runs(hours: list[str], ok) -> int:
     return best
 
 
-def _tune_boost(pairs, level: float = KITE_KN, max_boost: float = 6.0) -> float:
-    """Same F2 rule as kite_boost, on (forecast, observed) pairs."""
-    windy = [(c, o) for c, o in pairs if o >= level]
-    if len(windy) < 10:
-        return 0.0
-
-    def f2(b):
-        rec = sum(c + b >= level for c, _ in windy) / len(windy)
-        al = [o for c, o in pairs if c + b >= level]
-        prec = sum(o >= level - 2 for o in al) / len(al) if al else 1.0
-        return 5 * prec * rec / (4 * prec + rec) if prec + rec else 0.0
-    return max((b10 / 10 for b10 in range(0, int(max_boost * 10) + 1, 5)), key=lambda b: (round(f2(b), 3), -b))
-
-
-def backtest(cons: dict[str, dict[str, float]], obs: dict[str, dict[str, float]], boost: float,
-             h0: int, h1: int, min_hours: int = 2, floor: float = 15, good: float = KITE_KN) -> dict:
-    """Day-level replay of the kite decision, the way the user sees it.
-
-    cons[point][hour] = corrected consensus (no boost); obs[point][hour] = station mean (kn),
-    only for points with a station. Truth for a day = the best station: 'kite day' if 17+ held
-    `min_hours` in a row, 'kiteable' if 15+ did. Each scheme gives a day ✅ (17+ for min_hours),
-    🤏 (alert floor only) or nothing.
-    """
-    st_pts = [p for p in cons if p in obs]
-    days = sorted({k[:10] for p in st_pts for k in obs[p]})
-    hrs = lambda d: [f"{d}T{h:02d}" for h in range(h0, h1 + 1)]
-
-    def omax(k):
-        v = [obs[p][k] for p in st_pts if k in obs[p]]
-        return max(v) if v else None
-
-    # proposed boost: tuned on the decision actually made = max over station points vs max station
-    pairs = []
-    for d in days:
-        for k in hrs(d):
-            o = omax(k)
-            f = [cons[p][k] for p in st_pts if k in cons[p]]
-            if o is not None and f:
-                pairs.append((max(f), o))
-    b_new = _tune_boost(pairs)
-
-    def pmax(k, pts, b):
-        v = [cons[p][k] + b for p in pts if k in cons[p]]
-        return max(v) if v else -1
-
-    schemes = {
-        "current": lambda k: (pmax(k, list(cons), boost), pmax(k, list(cons), boost)),
-        # proposed: stations-only points can make ✅; points without a station can only add 🤏
-        "stations_only": lambda k: (pmax(k, st_pts, b_new), pmax(k, st_pts, b_new)),
-        "proposed": lambda k: (pmax(k, st_pts, b_new), max(pmax(k, st_pts, b_new), pmax(k, [p for p in cons if p not in obs], b_new))),
-    }
-    out = {"boost_current": boost, "boost_proposed": b_new, "days": 0, "kite_days": 0, "kiteable_days": 0}
-    res = {n: {"good": 0, "border": 0, "kite_caught": 0, "kite_caught_good": 0, "kite_missed": [],
-               "false_good": [], "false_border": []} for n in schemes}
-    for d in days:
-        ks = [k for k in hrs(d) if omax(k) is not None]
-        if len(ks) < 6:
-            continue
-        out["days"] += 1
-        kite = _runs(ks, lambda k: omax(k) >= good) >= min_hours
-        kiteable = _runs(ks, lambda k: omax(k) >= floor) >= min_hours
-        out["kite_days"] += kite
-        out["kiteable_days"] += kiteable
-        for n, f in schemes.items():
-            r = res[n]
-            is_good = _runs(hrs(d), lambda k: f(k)[0] >= good) >= min_hours
-            is_alert = is_good or _runs(hrs(d), lambda k: f(k)[1] >= floor) >= min_hours
-            r["good"] += is_good
-            r["border"] += is_alert and not is_good
-            if kite:
-                r["kite_caught"] += is_alert
-                r["kite_caught_good"] += is_good
-                if not is_alert:
-                    r["kite_missed"].append(d)
-            if is_good and not kiteable:
-                r["false_good"].append(d)
-            if is_alert and not is_good and not kiteable:
-                r["false_border"].append(d)
-    out["schemes"] = res
-    return out
-
-
-def backtest_grid(cons, obs, h0: int, h1: int) -> dict:
+def backtest_grid(cons, obs, h0: int, h1: int, boost: float = 4.0, floor: float = 17, min_h: int = 3) -> dict:
     """Day-level search: which boost / alert floor / min hours catches every real kite day
     with the fewest false alert days. False = the stations never held 15+ for 2h that day."""
     st_pts = [p for p in cons if p in obs]
@@ -501,4 +421,5 @@ def backtest_grid(cons, obs, h0: int, h1: int) -> dict:
             "kite_dates": [d for d, t in truth.items() if t[0]],
             "kiteable_dates": [d for d, t in truth.items() if t[1] and not t[0]],
             "catch_all": full[:8], "miss_one": near[:4],
-            "now": [c for c in combos if c["pts"] == "all" and c["boost"] == 4.0 and c["floor"] == 15 and c["min_h"] == 2]}
+            "now": [c for c in combos if c["pts"] == "all" and c["boost"] == round(boost * 2) / 2
+                    and c["floor"] == floor and c["min_h"] == min_h]}

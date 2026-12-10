@@ -69,9 +69,9 @@ activities:
   kite:
     label: "🪁 קייטסרף"
     hours: daylight
-    min_hours: 2
-    wind_min_kn: 15            # alert floor: 15–17 kn = "borderline" (kiteable on gusty days)
-    good_kn: 17                # 17+ = proper kite day
+    min_hours: 3               # 10/12/2026 backtest (91 days): 3h + 17 kn caught all 12 kite days,
+    wind_min_kn: 17            #   false-alarm days 44 -> 7. Borderline 15–17 days are left to "🔴 רוח עכשיו"
+    good_kn: 17                # 17+ = proper kite day (with min 17 there is no "🤏 גבולי" from the forecast)
     wind_max_kn: null          # no upper limit
     extreme_kn: 30             # flag "⚠️ קיצוני" when wind reaches this
     gust_tag: true             # flag "💨 גסטי": uneven wind with holes and sudden strong gusts
