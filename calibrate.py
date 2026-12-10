@@ -94,7 +94,7 @@ def model_forecasts(lat, lon, models, start, end, tz, var: str = "wind_speed_10m
     return out
 
 
-METHOD = "windy-bias-v8"
+METHOD = "windy-bias-v9"
 KITE_KN = 17
 WINDY_KN = 10
 
@@ -132,14 +132,21 @@ def calibrate(cfg: dict, token: str, out_path: Path, today: datetime | None = No
     rows: list[tuple[float, dict]] = []      # (observed, {model: forecast}) per station-hour
     gust_rows: list[tuple[float, float, float]] = []   # (obs mean, obs max gust, predicted gust factor)
     per_point: dict[str, tuple] = {}
+    bt_fc: dict[str, dict] = {}     # point -> model -> hour -> forecast (backtest)
+    bt_obs: dict[str, dict] = {}    # point -> hour -> observed (backtest)
     used = []
     for p in c["points"]:
         st = nearest_wind_station(stations, p["lat"], p["lon"], c.get("max_station_km", 15))
         if not st:
+            try:  # no station here: keep its forecast for the backtest only
+                bt_fc[p["name"]] = model_forecasts(p["lat"], p["lon"], models, start, end, cfg["timezone"])
+            except Exception as e:  # noqa: BLE001
+                print(f"[backtest forecast skipped] {p['name']}: {e}")
             continue
         sid, ch, name, dist, gch = st
         obs = observations(token, sid, ch, start, end)
         fc = model_forecasts(p["lat"], p["lon"], models, start, end, cfg["timezone"])
+        bt_fc[p["name"]], bt_obs[p["name"]] = fc, obs
         used.append({"point": p["name"], "station": name, "id": sid, "ch": ch, "km": round(dist, 1), "hours": len(obs)})
         h0, h1 = c.get("hours", [7, 17])
         if gch is not None:
@@ -178,6 +185,20 @@ def calibrate(cfg: dict, token: str, out_path: Path, today: datetime | None = No
              "kite_boost": kite_boost(rows, result, c.get("kite_recall", 0.8)),
              "gust": gust_calib(gust_rows, c.get("gusty_factor", 1.4)),
              "sessions": session_check(per_point, start, end)}
+    try:
+        h0, h1 = c.get("hours", [7, 17])
+        cons = {}
+        for name, fc in bt_fc.items():
+            hours = {k for m in fc for k in fc[m]}
+            cons[name] = {}
+            for k in hours:
+                vals = [(max(0.0, result[m]["a"] * fc[m][k] + result[m]["b"]), result[m].get("w", 1.0))
+                        for m in fc if m in result and fc[m].get(k) is not None]
+                if vals:
+                    cons[name][k] = _wmedian(vals)
+        calib["backtest"] = backtest(cons, bt_obs, calib["kite_boost"].get("kn", 0.0), h0, h1 - 1)
+    except Exception as e:  # noqa: BLE001
+        print(f"[backtest skipped] {e}")
     out_path.write_text(json.dumps(calib, ensure_ascii=False, indent=1))
     return calib
 
@@ -334,3 +355,102 @@ def latest_reading(token: str, sid: int, ch: int, now: datetime) -> float | None
             if c.get("valid", True) and c.get("value") is not None:
                 vals.append(c["value"] * MS_TO_KN)
     return statistics.fmean(vals) if vals else None
+
+
+# ---------- backtest: current kite logic vs proposed (10/12/2026 false alarm) ----------
+
+def _runs(hours: list[str], ok) -> int:
+    """Longest run of consecutive hours where ok(hour) holds."""
+    best = cur = 0
+    prev = None
+    for k in hours:
+        h = int(k[11:13])
+        if not ok(k):
+            cur = 0
+        else:
+            cur = cur + 1 if prev == h - 1 else 1
+        prev = h
+        best = max(best, cur)
+    return best
+
+
+def _tune_boost(pairs, level: float = KITE_KN, max_boost: float = 6.0) -> float:
+    """Same F2 rule as kite_boost, on (forecast, observed) pairs."""
+    windy = [(c, o) for c, o in pairs if o >= level]
+    if len(windy) < 10:
+        return 0.0
+
+    def f2(b):
+        rec = sum(c + b >= level for c, _ in windy) / len(windy)
+        al = [o for c, o in pairs if c + b >= level]
+        prec = sum(o >= level - 2 for o in al) / len(al) if al else 1.0
+        return 5 * prec * rec / (4 * prec + rec) if prec + rec else 0.0
+    return max((b10 / 10 for b10 in range(0, int(max_boost * 10) + 1, 5)), key=lambda b: (round(f2(b), 3), -b))
+
+
+def backtest(cons: dict[str, dict[str, float]], obs: dict[str, dict[str, float]], boost: float,
+             h0: int, h1: int, min_hours: int = 2, floor: float = 15, good: float = KITE_KN) -> dict:
+    """Day-level replay of the kite decision, the way the user sees it.
+
+    cons[point][hour] = corrected consensus (no boost); obs[point][hour] = station mean (kn),
+    only for points with a station. Truth for a day = the best station: 'kite day' if 17+ held
+    `min_hours` in a row, 'kiteable' if 15+ did. Each scheme gives a day ✅ (17+ for min_hours),
+    🤏 (alert floor only) or nothing.
+    """
+    st_pts = [p for p in cons if p in obs]
+    days = sorted({k[:10] for p in st_pts for k in obs[p]})
+    hrs = lambda d: [f"{d}T{h:02d}" for h in range(h0, h1 + 1)]
+
+    def omax(k):
+        v = [obs[p][k] for p in st_pts if k in obs[p]]
+        return max(v) if v else None
+
+    # proposed boost: tuned on the decision actually made = max over station points vs max station
+    pairs = []
+    for d in days:
+        for k in hrs(d):
+            o = omax(k)
+            f = [cons[p][k] for p in st_pts if k in cons[p]]
+            if o is not None and f:
+                pairs.append((max(f), o))
+    b_new = _tune_boost(pairs)
+
+    def pmax(k, pts, b):
+        v = [cons[p][k] + b for p in pts if k in cons[p]]
+        return max(v) if v else -1
+
+    schemes = {
+        "current": lambda k: (pmax(k, list(cons), boost), pmax(k, list(cons), boost)),
+        # proposed: stations-only points can make ✅; points without a station can only add 🤏
+        "stations_only": lambda k: (pmax(k, st_pts, b_new), pmax(k, st_pts, b_new)),
+        "proposed": lambda k: (pmax(k, st_pts, b_new), max(pmax(k, st_pts, b_new), pmax(k, [p for p in cons if p not in obs], b_new))),
+    }
+    out = {"boost_current": boost, "boost_proposed": b_new, "days": 0, "kite_days": 0, "kiteable_days": 0}
+    res = {n: {"good": 0, "border": 0, "kite_caught": 0, "kite_caught_good": 0, "kite_missed": [],
+               "false_good": [], "false_border": []} for n in schemes}
+    for d in days:
+        ks = [k for k in hrs(d) if omax(k) is not None]
+        if len(ks) < 6:
+            continue
+        out["days"] += 1
+        kite = _runs(ks, lambda k: omax(k) >= good) >= min_hours
+        kiteable = _runs(ks, lambda k: omax(k) >= floor) >= min_hours
+        out["kite_days"] += kite
+        out["kiteable_days"] += kiteable
+        for n, f in schemes.items():
+            r = res[n]
+            is_good = _runs(hrs(d), lambda k: f(k)[0] >= good) >= min_hours
+            is_alert = is_good or _runs(hrs(d), lambda k: f(k)[1] >= floor) >= min_hours
+            r["good"] += is_good
+            r["border"] += is_alert and not is_good
+            if kite:
+                r["kite_caught"] += is_alert
+                r["kite_caught_good"] += is_good
+                if not is_alert:
+                    r["kite_missed"].append(d)
+            if is_good and not kiteable:
+                r["false_good"].append(d)
+            if is_alert and not is_good and not kiteable:
+                r["false_border"].append(d)
+    out["schemes"] = res
+    return out
