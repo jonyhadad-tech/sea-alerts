@@ -94,7 +94,7 @@ def model_forecasts(lat, lon, models, start, end, tz, var: str = "wind_speed_10m
     return out
 
 
-METHOD = "windy-bias-v9"
+METHOD = "windy-bias-v10"
 KITE_KN = 17
 WINDY_KN = 10
 
@@ -196,7 +196,7 @@ def calibrate(cfg: dict, token: str, out_path: Path, today: datetime | None = No
                         for m in fc if m in result and fc[m].get(k) is not None]
                 if vals:
                     cons[name][k] = _wmedian(vals)
-        calib["backtest"] = backtest(cons, bt_obs, calib["kite_boost"].get("kn", 0.0), h0, h1 - 1)
+        calib["backtest"] = backtest_grid(cons, bt_obs, h0, h1 - 1)
     except Exception as e:  # noqa: BLE001
         print(f"[backtest skipped] {e}")
     out_path.write_text(json.dumps(calib, ensure_ascii=False, indent=1))
@@ -454,3 +454,51 @@ def backtest(cons: dict[str, dict[str, float]], obs: dict[str, dict[str, float]]
                 r["false_border"].append(d)
     out["schemes"] = res
     return out
+
+
+def backtest_grid(cons, obs, h0: int, h1: int) -> dict:
+    """Day-level search: which boost / alert floor / min hours catches every real kite day
+    with the fewest false alert days. False = the stations never held 15+ for 2h that day."""
+    st_pts = [p for p in cons if p in obs]
+    days = sorted({k[:10] for p in st_pts for k in obs[p]})
+    hrs = lambda d: [f"{d}T{h:02d}" for h in range(h0, h1 + 1)]
+
+    def omax(k):
+        v = [obs[p][k] for p in st_pts if k in obs[p]]
+        return max(v) if v else None
+
+    truth, pred = {}, {}
+    for d in days:
+        ks = [k for k in hrs(d) if omax(k) is not None]
+        if len(ks) < 6:
+            continue
+        truth[d] = (_runs(ks, lambda k: omax(k) >= KITE_KN) >= 2, _runs(ks, lambda k: omax(k) >= 15) >= 2)
+        pred[d] = {pts: [max([cons[p][k] for p in pl if k in cons[p]] or [-99]) for k in hrs(d)]
+                   for pts, pl in (("all", list(cons)), ("stations", st_pts))}
+    combos = []
+    for pts in ("all", "stations"):
+        for b10 in range(0, 65, 5):
+            b = b10 / 10
+            for floor in (15, 16, 17):
+                for mh in (2, 3):
+                    kc = kb = n = fa = 0
+                    for d, (kite, kable) in truth.items():
+                        best = cur = 0
+                        for x in pred[d][pts]:
+                            cur = cur + 1 if x + b >= floor else 0
+                            best = max(best, cur)
+                        alert = best >= mh
+                        n += alert
+                        kc += alert and kite
+                        kb += alert and kable
+                        fa += alert and not kable
+                    combos.append({"pts": pts, "boost": b, "floor": floor, "min_h": mh, "kite": kc,
+                                   "kiteable": kb, "alerts": n, "false": fa})
+    nk = sum(t[0] for t in truth.values())
+    full = sorted((c for c in combos if c["kite"] == nk), key=lambda c: (c["false"], -c["kiteable"]))
+    near = sorted((c for c in combos if c["kite"] == nk - 1), key=lambda c: (c["false"], -c["kiteable"]))
+    return {"days": len(truth), "kite_days": nk, "kiteable_days": sum(t[1] for t in truth.values()),
+            "kite_dates": [d for d, t in truth.items() if t[0]],
+            "kiteable_dates": [d for d, t in truth.items() if t[1] and not t[0]],
+            "catch_all": full[:8], "miss_one": near[:4],
+            "now": [c for c in combos if c["pts"] == "all" and c["boost"] == 4.0 and c["floor"] == 15 and c["min_h"] == 2]}
