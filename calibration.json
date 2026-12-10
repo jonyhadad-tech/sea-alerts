@@ -1,9 +1,9 @@
 {
  "method": "windy-bias-v8",
- "updated": "2026-12-09T12:56",
+ "updated": "2026-12-10T10:04",
  "period": [
-  "2026-09-09",
-  "2026-12-08"
+  "2026-09-10",
+  "2026-12-09"
  ],
  "stations": [
   {
@@ -26,64 +26,64 @@
  "models": {
   "ecmwf_ifs025": {
    "a": 1.0,
-   "b": 3.9,
-   "mae_raw": 4.69,
-   "mae": 2.73,
-   "mae_windy": 2.73,
+   "b": 3.92,
+   "mae_raw": 4.7,
+   "mae": 2.76,
+   "mae_windy": 2.76,
    "kite_hits": "24/81",
-   "kite_alarms_ok": "30/38",
-   "n": 611,
+   "kite_alarms_ok": "31/39",
+   "n": 614,
    "w": 0.87
   },
   "icon_seamless": {
    "a": 1.0,
-   "b": 4.79,
-   "mae_raw": 5.4,
-   "mae": 2.2,
-   "mae_windy": 2.2,
+   "b": 4.8,
+   "mae_raw": 5.41,
+   "mae": 2.19,
+   "mae_windy": 2.19,
    "kite_hits": "16/81",
    "kite_alarms_ok": "19/19",
    "n": 587,
-   "w": 1.34
+   "w": 1.38
   },
   "gfs_seamless": {
    "a": 1.0,
-   "b": 0.54,
-   "mae_raw": 2.76,
+   "b": 0.61,
+   "mae_raw": 2.78,
    "mae": 2.73,
    "mae_windy": 2.73,
-   "kite_hits": "29/81",
-   "kite_alarms_ok": "32/39",
-   "n": 786,
-   "w": 0.87
+   "kite_hits": "30/81",
+   "kite_alarms_ok": "33/41",
+   "n": 779,
+   "w": 0.89
   },
   "ukmo_seamless": {
    "a": 1.0,
-   "b": 2.79,
-   "mae_raw": 3.68,
-   "mae": 2.51,
-   "mae_windy": 2.51,
+   "b": 2.78,
+   "mae_raw": 3.69,
+   "mae": 2.55,
+   "mae_windy": 2.55,
    "kite_hits": "30/81",
    "kite_alarms_ok": "39/47",
-   "n": 631,
-   "w": 1.03
+   "n": 637,
+   "w": 1.02
   },
   "meteofrance_seamless": {
    "a": 1.0,
-   "b": 1.38,
-   "mae_raw": 2.96,
-   "mae": 2.69,
-   "mae_windy": 2.69,
+   "b": 1.31,
+   "mae_raw": 3.03,
+   "mae": 2.79,
+   "mae_windy": 2.79,
    "kite_hits": "39/81",
    "kite_alarms_ok": "44/52",
-   "n": 706,
-   "w": 0.9
+   "n": 718,
+   "w": 0.85
   }
  },
  "kite_boost": {
   "kn": 4.0,
-  "recall": "65/81",
-  "precision": "105/245",
+  "recall": "66/81",
+  "precision": "106/254",
   "f2": 0.68,
   "n_windy": 81
  },
