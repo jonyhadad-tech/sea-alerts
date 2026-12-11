@@ -1,9 +1,9 @@
 {
  "method": "windy-bias-v11",
- "updated": "2026-12-10T14:34",
+ "updated": "2026-12-11T12:50",
  "period": [
-  "2026-09-10",
-  "2026-12-09"
+  "2026-09-11",
+  "2026-12-10"
  ],
  "stations": [
   {
@@ -26,78 +26,78 @@
  "models": {
   "ecmwf_ifs025": {
    "a": 1.0,
-   "b": 3.92,
-   "mae_raw": 4.7,
-   "mae": 2.76,
-   "mae_windy": 2.76,
+   "b": 3.95,
+   "mae_raw": 4.72,
+   "mae": 2.75,
+   "mae_windy": 2.75,
    "kite_hits": "24/81",
    "kite_alarms_ok": "31/39",
-   "n": 614,
-   "w": 0.87
+   "n": 618,
+   "w": 0.89
   },
   "icon_seamless": {
    "a": 1.0,
    "b": 4.8,
-   "mae_raw": 5.41,
+   "mae_raw": 5.42,
    "mae": 2.19,
    "mae_windy": 2.19,
    "kite_hits": "16/81",
    "kite_alarms_ok": "19/19",
-   "n": 587,
-   "w": 1.38
+   "n": 591,
+   "w": 1.4
   },
   "gfs_seamless": {
    "a": 1.0,
-   "b": 0.61,
-   "mae_raw": 2.78,
-   "mae": 2.73,
-   "mae_windy": 2.73,
+   "b": 0.67,
+   "mae_raw": 2.83,
+   "mae": 2.77,
+   "mae_windy": 2.77,
    "kite_hits": "30/81",
    "kite_alarms_ok": "33/41",
-   "n": 779,
-   "w": 0.89
+   "n": 777,
+   "w": 0.88
   },
   "ukmo_seamless": {
    "a": 1.0,
-   "b": 2.78,
+   "b": 2.73,
    "mae_raw": 3.69,
-   "mae": 2.55,
-   "mae_windy": 2.55,
+   "mae": 2.61,
+   "mae_windy": 2.61,
    "kite_hits": "30/81",
    "kite_alarms_ok": "39/47",
-   "n": 637,
-   "w": 1.02
+   "n": 649,
+   "w": 0.99
   },
   "meteofrance_seamless": {
    "a": 1.0,
-   "b": 1.31,
-   "mae_raw": 3.03,
-   "mae": 2.79,
-   "mae_windy": 2.79,
-   "kite_hits": "39/81",
-   "kite_alarms_ok": "44/52",
-   "n": 718,
+   "b": 1.28,
+   "mae_raw": 3.05,
+   "mae": 2.82,
+   "mae_windy": 2.82,
+   "kite_hits": "38/81",
+   "kite_alarms_ok": "43/49",
+   "n": 730,
    "w": 0.85
   }
  },
  "kite_boost": {
   "kn": 4.0,
   "recall": "66/81",
-  "precision": "106/254",
-  "f2": 0.68,
+  "precision": "107/251",
+  "f2": 0.69,
   "n_windy": 81
  },
  "gust": {
   "rule": "rain",
   "threshold": 0.1,
   "gusty_factor": 1.4,
-  "n_windy": 140,
+  "n_windy": 141,
   "n_gusty": 55,
   "base_rate": 0.39,
   "recall": "29/55",
-  "precision": "29/39",
-  "lift": 1.89,
-  "f05": 0.69
+  "precision": "29/40",
+  "lift": 1.86,
+  "f05": 0.67
  },
  "sessions": [
   {
@@ -109,6 +109,16 @@
    "pred_ratio": 1.55,
    "pred_rain_mm": 0.1,
    "feel": "מספיק רוח ל-9, מאוד גסטי וקופצני: חורים פתאומיים ומשבים חזקים. בגדול יום טוב, רוצה לדעת על ימים כאלה"
+  },
+  {
+   "date": "2026-12-10",
+   "point": "ת\"א",
+   "mean_kn": 6.2,
+   "max_gust_kn": 14.0,
+   "factor": 2.25,
+   "pred_ratio": 1.78,
+   "pred_rain_mm": 0.0,
+   "feel": "לא מספיק רוח, אפילו לא גבולי. המערכת סימנה ✅ 18 קשר בהרצליה (12–14); תחנת ת\"א חוף מדדה 5–7"
   }
  ],
  "backtest": {
@@ -148,8 +158,8 @@
     "min_h": 3,
     "kite": 12,
     "kiteable": 16,
-    "alerts": 23,
-    "false": 7
+    "alerts": 24,
+    "false": 8
    },
    {
     "pts": "all",
@@ -158,8 +168,8 @@
     "min_h": 3,
     "kite": 12,
     "kiteable": 16,
-    "alerts": 23,
-    "false": 7
+    "alerts": 24,
+    "false": 8
    },
    {
     "pts": "all",
@@ -168,8 +178,8 @@
     "min_h": 3,
     "kite": 12,
     "kiteable": 16,
-    "alerts": 23,
-    "false": 7
+    "alerts": 24,
+    "false": 8
    },
    {
     "pts": "stations",
@@ -178,8 +188,8 @@
     "min_h": 3,
     "kite": 12,
     "kiteable": 16,
-    "alerts": 23,
-    "false": 7
+    "alerts": 24,
+    "false": 8
    },
    {
     "pts": "stations",
@@ -188,8 +198,8 @@
     "min_h": 3,
     "kite": 12,
     "kiteable": 16,
-    "alerts": 23,
-    "false": 7
+    "alerts": 24,
+    "false": 8
    },
    {
     "pts": "stations",
@@ -198,8 +208,8 @@
     "min_h": 3,
     "kite": 12,
     "kiteable": 16,
-    "alerts": 23,
-    "false": 7
+    "alerts": 24,
+    "false": 8
    },
    {
     "pts": "all",
@@ -272,8 +282,8 @@
     "min_h": 3,
     "kite": 12,
     "kiteable": 16,
-    "alerts": 23,
-    "false": 7
+    "alerts": 24,
+    "false": 8
    }
   ]
  }
