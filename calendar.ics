@@ -5,44 +5,44 @@ X-WR-CALNAME:תחזיות ים
 X-WR-TIMEZONE:Asia/Jerusalem
 REFRESH-INTERVAL;VALUE=DURATION:PT1H
 BEGIN:VEVENT
-UID:boat_fishing:הרצליה/שפיים:20261211T15@sea-alerts
-DTSTAMP:20261211T134947Z
-DTSTART;TZID=Asia/Jerusalem:20261211T150000
+UID:boat_fishing:הרצליה/שפיים:20261211T18@sea-alerts
+DTSTAMP:20261211T164046Z
+DTSTART;TZID=Asia/Jerusalem:20261211T180000
 DTEND;TZID=Asia/Jerusalem:20261211T210000
-SUMMARY:🎣 דייג · הרצליה/שפיים · 4–6 קשר · גל 0.6–0.7 מ' · ביטחון גבוה
+SUMMARY:🎣 דייג · הרצליה/שפיים · 4–6 קשר · גל 0.7 מ' · ביטחון גבוה
 LOCATION:הרצליה/שפיים
-DESCRIPTION:15:00 6 (משבים 10) קשר מע · גל 0.6\n16:00 5 (משבים 9) קשר מע · גל 0.6\n17:00 5 (משבים 8) קשר מע · גל 0.7\n18:00 4 (משבים 6) קשר מע · גל 0.7\n19:00 5 (משבים 6) קשר ד · גל 0.7\n20:00 6 (משבים 8) קשר ד"מז · גל 0.7
+DESCRIPTION:18:00 4 (משבים 8) קשר מע · גל 0.7\n19:00 4 (משבים 6) קשר ד · גל 0.7\n20:00 6 (משבים 7) קשר מז · גל 0.7
 END:VEVENT
 BEGIN:VEVENT
 UID:boat_fishing:הרצליה/שפיים:20261215T18@sea-alerts
-DTSTAMP:20261211T134947Z
+DTSTAMP:20261211T164046Z
 DTSTART;TZID=Asia/Jerusalem:20261215T180000
 DTEND;TZID=Asia/Jerusalem:20261215T210000
-SUMMARY:🎣 דייג · הרצליה/שפיים · 6–7 קשר · גל 0.9–1.0 מ' · ביטחון גבוה · מוקדם
+SUMMARY:🎣 דייג · הרצליה/שפיים · 6 קשר · גל 0.9–1.0 מ' · ביטחון גבוה · מוקדם
 LOCATION:הרצליה/שפיים
-DESCRIPTION:18:00 7 (משבים 7) קשר ד"מע · גל 1.0\n19:00 6 (משבים 7) קשר ד"מע · גל 1.0\n20:00 6 (משבים 7) קשר ד · גל 0.9
+DESCRIPTION:18:00 6 (משבים 9) קשר ד"מע · גל 1.0\n19:00 6 (משבים 9) קשר ד · גל 1.0\n20:00 6 (משבים 9) קשר ד · גל 0.9
 END:VEVENT
 BEGIN:VEVENT
-UID:boat_fishing:הרצליה/שפיים:20261216T14@sea-alerts
-DTSTAMP:20261211T134947Z
-DTSTART;TZID=Asia/Jerusalem:20261216T140000
+UID:boat_fishing:הרצליה/שפיים:20261216T15@sea-alerts
+DTSTAMP:20261211T164046Z
+DTSTART;TZID=Asia/Jerusalem:20261216T150000
 DTEND;TZID=Asia/Jerusalem:20261216T200000
 SUMMARY:🎣 דייג · הרצליה/שפיים · 6–7 קשר · גל 0.7 מ' · אולי · מוקדם
 LOCATION:הרצליה/שפיים
-DESCRIPTION:14:00 7 (משבים 12) קשר ד"מע · גל 0.7\n15:00 6 (משבים 10) קשר ד"מע · גל 0.7\n16:00 7 (משבים 8) קשר ד"מע · גל 0.7\n17:00 6 (משבים 8) קשר ד"מע · גל 0.7\n18:00 6 (משבים 8) קשר ד"מע · גל 0.7\n19:00 7 (משבים 10) קשר ד · גל 0.7
+DESCRIPTION:15:00 6 (משבים 10) קשר ד"מע · גל 0.7\n16:00 7 (משבים 8) קשר ד"מע · גל 0.7\n17:00 6 (משבים 8) קשר ד"מע · גל 0.7\n18:00 6 (משבים 8) קשר ד"מע · גל 0.7\n19:00 7 (משבים 10) קשר ד · גל 0.7
 END:VEVENT
 BEGIN:VEVENT
 UID:kite:חוף המרכז:20261213T12@sea-alerts
-DTSTAMP:20261211T134947Z
+DTSTAMP:20261211T164046Z
 DTSTART;TZID=Asia/Jerusalem:20261213T120000
 DTEND;TZID=Asia/Jerusalem:20261213T170000
 SUMMARY:🪁 קייטסרף · חוף המרכז · 17–18 קשר · גל 1.0–1.1 מ' · ביטחון גבוה
 LOCATION:חוף המרכז
-DESCRIPTION:12:00 17 (משבים 19) קשר ד"מע · גל 1.0 · הרצליה\n13:00 18 (משבים 20) קשר ד"מע · גל 1.0 · הרצליה\n14:00 18 (משבים 20) קשר ד"מע · גל 1.1 · הרצליה\n15:00 18 (משבים 20) קשר ד"מע · גל 1.1 · הרצליה\n16:00 18 (משבים 20) קשר ד"מע · גל 1.1 · בית ינאי
+DESCRIPTION:12:00 17 (משבים 18) קשר ד"מע · גל 1.0 · הרצליה\n13:00 17 (משבים 20) קשר ד"מע · גל 1.0 · הרצליה\n14:00 17 (משבים 21) קשר ד"מע · גל 1.1 · הרצליה\n15:00 18 (משבים 20) קשר ד"מע · גל 1.1 · הרצליה\n16:00 17 (משבים 19) קשר ד"מע · גל 1.1 · הרצליה
 END:VEVENT
 BEGIN:VEVENT
 UID:kite:חוף המרכז:20261217T09@sea-alerts
-DTSTAMP:20261211T134947Z
+DTSTAMP:20261211T164046Z
 DTSTART;TZID=Asia/Jerusalem:20261217T090000
 DTEND;TZID=Asia/Jerusalem:20261217T140000
 SUMMARY:🪁 קייטסרף · חוף המרכז · 17–19 קשר · גל 1.4–1.7 מ' · אולי · מוקדם
@@ -51,7 +51,7 @@ DESCRIPTION:09:00 18 (משבים 22) קשר ד · גל 1.4 · הרצליה\n10:0
 END:VEVENT
 BEGIN:VEVENT
 UID:kite:חוף המרכז:20261218T07@sea-alerts
-DTSTAMP:20261211T134947Z
+DTSTAMP:20261211T164046Z
 DTSTART;TZID=Asia/Jerusalem:20261218T070000
 DTEND;TZID=Asia/Jerusalem:20261218T140000
 SUMMARY:🪁 קייטסרף · חוף המרכז · 18–20 קשר · גל 1.2–1.4 מ' · ביטחון גבוה · מוקדם
