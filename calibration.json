@@ -1,9 +1,9 @@
 {
  "method": "windy-bias-v11",
- "updated": "2026-12-11T12:50",
+ "updated": "2026-12-12T09:44",
  "period": [
-  "2026-09-11",
-  "2026-12-10"
+  "2026-09-12",
+  "2026-12-11"
  ],
  "stations": [
   {
@@ -26,64 +26,64 @@
  "models": {
   "ecmwf_ifs025": {
    "a": 1.0,
-   "b": 3.95,
-   "mae_raw": 4.72,
-   "mae": 2.75,
-   "mae_windy": 2.75,
-   "kite_hits": "24/81",
-   "kite_alarms_ok": "31/39",
-   "n": 618,
+   "b": 4.01,
+   "mae_raw": 4.75,
+   "mae": 2.76,
+   "mae_windy": 2.76,
+   "kite_hits": "26/81",
+   "kite_alarms_ok": "34/42",
+   "n": 611,
    "w": 0.89
   },
   "icon_seamless": {
    "a": 1.0,
-   "b": 4.8,
-   "mae_raw": 5.42,
-   "mae": 2.19,
-   "mae_windy": 2.19,
+   "b": 4.81,
+   "mae_raw": 5.46,
+   "mae": 2.18,
+   "mae_windy": 2.18,
    "kite_hits": "16/81",
-   "kite_alarms_ok": "19/19",
-   "n": 591,
-   "w": 1.4
+   "kite_alarms_ok": "20/22",
+   "n": 584,
+   "w": 1.43
   },
   "gfs_seamless": {
    "a": 1.0,
-   "b": 0.67,
-   "mae_raw": 2.83,
-   "mae": 2.77,
-   "mae_windy": 2.77,
+   "b": 0.72,
+   "mae_raw": 2.85,
+   "mae": 2.79,
+   "mae_windy": 2.79,
    "kite_hits": "30/81",
-   "kite_alarms_ok": "33/41",
-   "n": 777,
-   "w": 0.88
+   "kite_alarms_ok": "34/42",
+   "n": 766,
+   "w": 0.87
   },
   "ukmo_seamless": {
    "a": 1.0,
-   "b": 2.73,
-   "mae_raw": 3.69,
-   "mae": 2.61,
-   "mae_windy": 2.61,
+   "b": 2.76,
+   "mae_raw": 3.71,
+   "mae": 2.64,
+   "mae_windy": 2.64,
    "kite_hits": "30/81",
    "kite_alarms_ok": "39/47",
-   "n": 649,
-   "w": 0.99
+   "n": 642,
+   "w": 0.97
   },
   "meteofrance_seamless": {
    "a": 1.0,
-   "b": 1.28,
-   "mae_raw": 3.05,
-   "mae": 2.82,
-   "mae_windy": 2.82,
+   "b": 1.3,
+   "mae_raw": 3.07,
+   "mae": 2.85,
+   "mae_windy": 2.85,
    "kite_hits": "38/81",
    "kite_alarms_ok": "43/49",
-   "n": 730,
-   "w": 0.85
+   "n": 721,
+   "w": 0.84
   }
  },
  "kite_boost": {
   "kn": 4.0,
-  "recall": "66/81",
-  "precision": "107/251",
+  "recall": "67/81",
+  "precision": "109/262",
   "f2": 0.69,
   "n_windy": 81
  },
@@ -152,6 +152,36 @@
   ],
   "catch_all": [
    {
+    "pts": "stations",
+    "boost": 2.0,
+    "floor": 15,
+    "min_h": 3,
+    "kite": 12,
+    "kiteable": 15,
+    "alerts": 22,
+    "false": 7
+   },
+   {
+    "pts": "stations",
+    "boost": 3.0,
+    "floor": 16,
+    "min_h": 3,
+    "kite": 12,
+    "kiteable": 15,
+    "alerts": 22,
+    "false": 7
+   },
+   {
+    "pts": "stations",
+    "boost": 4.0,
+    "floor": 17,
+    "min_h": 3,
+    "kite": 12,
+    "kiteable": 15,
+    "alerts": 22,
+    "false": 7
+   },
+   {
     "pts": "all",
     "boost": 2.0,
     "floor": 15,
@@ -200,73 +230,33 @@
     "kiteable": 16,
     "alerts": 24,
     "false": 8
-   },
-   {
-    "pts": "stations",
-    "boost": 4.5,
-    "floor": 17,
-    "min_h": 3,
-    "kite": 12,
-    "kiteable": 16,
-    "alerts": 24,
-    "false": 8
-   },
-   {
-    "pts": "all",
-    "boost": 2.5,
-    "floor": 15,
-    "min_h": 3,
-    "kite": 12,
-    "kiteable": 16,
-    "alerts": 26,
-    "false": 10
-   },
-   {
-    "pts": "all",
-    "boost": 3.5,
-    "floor": 16,
-    "min_h": 3,
-    "kite": 12,
-    "kiteable": 16,
-    "alerts": 26,
-    "false": 10
    }
   ],
   "miss_one": [
    {
-    "pts": "stations",
-    "boost": 2.0,
-    "floor": 15,
-    "min_h": 3,
-    "kite": 11,
-    "kiteable": 14,
-    "alerts": 20,
-    "false": 6
-   },
-   {
-    "pts": "stations",
-    "boost": 3.0,
-    "floor": 16,
-    "min_h": 3,
-    "kite": 11,
-    "kiteable": 14,
-    "alerts": 20,
-    "false": 6
-   },
-   {
-    "pts": "stations",
-    "boost": 4.0,
-    "floor": 17,
-    "min_h": 3,
-    "kite": 11,
-    "kiteable": 14,
-    "alerts": 20,
-    "false": 6
-   },
-   {
     "pts": "all",
     "boost": 1.5,
     "floor": 15,
+    "min_h": 2,
+    "kite": 11,
+    "kiteable": 16,
+    "alerts": 23,
+    "false": 7
+   },
+   {
+    "pts": "all",
+    "boost": 2.5,
+    "floor": 16,
+    "min_h": 2,
+    "kite": 11,
+    "kiteable": 16,
+    "alerts": 23,
+    "false": 7
+   },
+   {
+    "pts": "all",
+    "boost": 3.5,
+    "floor": 17,
     "min_h": 2,
     "kite": 11,
     "kiteable": 16,
