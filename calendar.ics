@@ -5,48 +5,48 @@ X-WR-CALNAME:תחזיות ים
 X-WR-TIMEZONE:Asia/Jerusalem
 REFRESH-INTERVAL;VALUE=DURATION:PT1H
 BEGIN:VEVENT
-UID:boat_fishing:הרצליה/שפיים:20261216T19@sea-alerts
-DTSTAMP:20261214T110059Z
-DTSTART;TZID=Asia/Jerusalem:20261216T190000
-DTEND;TZID=Asia/Jerusalem:20261216T210000
-SUMMARY:🎣 דייג · הרצליה/שפיים · 6 קשר · גל 0.6 מ' · ביטחון גבוה
+UID:boat_fishing:הרצליה/שפיים:20261218T19@sea-alerts
+DTSTAMP:20261214T140007Z
+DTSTART;TZID=Asia/Jerusalem:20261218T190000
+DTEND;TZID=Asia/Jerusalem:20261218T210000
+SUMMARY:🎣 דייג · הרצליה/שפיים · 7 קשר · גל 1.0 מ' · ביטחון גבוה · מוקדם
 LOCATION:הרצליה/שפיים
-DESCRIPTION:19:00 6 (משבים 9) קשר ד"מע · גל 0.6\n20:00 6 (משבים 10) קשר ד · גל 0.6
+DESCRIPTION:19:00 7 (משבים 9) קשר צ"מע · גל 1.0\n20:00 7 (משבים 9) קשר צ"מע · גל 1.0
 END:VEVENT
 BEGIN:VEVENT
 UID:boat_fishing:הרצליה/שפיים:20261220T16@sea-alerts
-DTSTAMP:20261214T110059Z
+DTSTAMP:20261214T140007Z
 DTSTART;TZID=Asia/Jerusalem:20261220T160000
 DTEND;TZID=Asia/Jerusalem:20261220T190000
 SUMMARY:🎣 דייג · הרצליה/שפיים · 6–7 קשר · גל 0.4 מ' · ביטחון גבוה · מוקדם
 LOCATION:הרצליה/שפיים
-DESCRIPTION:16:00 6 (משבים 12) קשר צ"מז · גל 0.4\n17:00 6 (משבים 12) קשר מז · גל 0.4\n18:00 7 (משבים 11) קשר מז · גל 0.4
+DESCRIPTION:16:00 6 (משבים 12) קשר צ"מז · גל 0.4\n17:00 7 (משבים 12) קשר מז · גל 0.4\n18:00 7 (משבים 11) קשר מז · גל 0.4
 END:VEVENT
 BEGIN:VEVENT
 UID:boat_fishing:הרצליה/שפיים:20261221T03@sea-alerts
-DTSTAMP:20261214T110059Z
+DTSTAMP:20261214T140007Z
 DTSTART;TZID=Asia/Jerusalem:20261221T030000
 DTEND;TZID=Asia/Jerusalem:20261221T050000
-SUMMARY:🎣 דייג · הרצליה/שפיים · 7 קשר · גל 0.4 מ' · ביטחון גבוה · מוקדם
+SUMMARY:🎣 דייג · הרצליה/שפיים · 7 קשר · גל 0.3 מ' · ביטחון גבוה · מוקדם
 LOCATION:הרצליה/שפיים
-DESCRIPTION:03:00 7 (משבים 9) קשר מז · גל 0.4\n04:00 7 (משבים 9) קשר מז · גל 0.4
+DESCRIPTION:03:00 7 (משבים 9) קשר מז · גל 0.3\n04:00 7 (משבים 9) קשר מז · גל 0.3
 END:VEVENT
 BEGIN:VEVENT
 UID:boat_fishing:הרצליה/שפיים:20261221T10@sea-alerts
-DTSTAMP:20261214T110059Z
+DTSTAMP:20261214T140007Z
 DTSTART;TZID=Asia/Jerusalem:20261221T100000
 DTEND;TZID=Asia/Jerusalem:20261221T130000
-SUMMARY:🎣 דייג · הרצליה/שפיים · 5–6 קשר · גל 0.4 מ' · אולי · מוקדם
+SUMMARY:🎣 דייג · הרצליה/שפיים · 5–6 קשר · גל 0.3 מ' · אולי · מוקדם
 LOCATION:הרצליה/שפיים
-DESCRIPTION:10:00 6 (משבים 11) קשר מז · גל 0.4\n11:00 5 (משבים 11) קשר מז · גל 0.4\n12:00 6 (משבים 13) קשר צ · גל 0.4
+DESCRIPTION:10:00 6 (משבים 11) קשר מז · גל 0.3\n11:00 5 (משבים 11) קשר צ · גל 0.3\n12:00 6 (משבים 13) קשר צ · גל 0.3
 END:VEVENT
 BEGIN:VEVENT
 UID:spearfishing:הרצליה/שפיים:20261221T07@sea-alerts
-DTSTAMP:20261214T110059Z
+DTSTAMP:20261214T140007Z
 DTSTART;TZID=Asia/Jerusalem:20261221T070000
 DTEND;TZID=Asia/Jerusalem:20261221T140000
-SUMMARY:🤿 צלילה · הרצליה/שפיים · 5–8 קשר · גל 0.3–0.4 מ' · ביטחון גבוה · מוקדם
+SUMMARY:🤿 צלילה · הרצליה/שפיים · 5–8 קשר · גל 0.3 מ' · ביטחון גבוה · מוקדם
 LOCATION:הרצליה/שפיים
-DESCRIPTION:07:00 7 (משבים 9) קשר מז · גל 0.4\n08:00 7 (משבים 9) קשר מז · גל 0.4\n09:00 7 (משבים 11) קשר מז · גל 0.4\n10:00 6 (משבים 11) קשר מז · גל 0.4\n11:00 5 (משבים 11) קשר מז · גל 0.4\n12:00 6 (משבים 13) קשר צ · גל 0.4\n13:00 8 (משבים 13) קשר צ · גל 0.3
+DESCRIPTION:07:00 7 (משבים 9) קשר מז · גל 0.3\n08:00 7 (משבים 9) קשר מז · גל 0.3\n09:00 7 (משבים 11) קשר מז · גל 0.3\n10:00 6 (משבים 11) קשר מז · גל 0.3\n11:00 5 (משבים 11) קשר צ · גל 0.3\n12:00 6 (משבים 13) קשר צ · גל 0.3\n13:00 8 (משבים 13) קשר צ · גל 0.3
 END:VEVENT
 END:VCALENDAR
