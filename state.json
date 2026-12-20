@@ -3,20 +3,17 @@
  "days": {
   "kite:2026-12-20": "✅",
   "boat_fishing:2026-12-20": "✅",
-  "spearfishing:2026-12-21": "✅",
   "kite:2026-12-21": "✅",
-  "boat_fishing:2026-12-21": "✅",
+  "spearfishing:2026-12-21": "✅",
+  "boat_fishing:2026-12-21": "🤔 אולי",
   "boat_fishing:2026-12-22": "✅",
   "spearfishing:2026-12-22": "✅",
   "kite:2026-12-22": "✅",
   "boat_fishing:2026-12-23": "✅",
   "spearfishing:2026-12-23": "✅",
-  "kite:2026-12-23": "✅",
-  "spearfishing:2026-12-24": "✅",
-  "boat_fishing:2026-12-24": "✅",
+  "kite:2026-12-23": "🤔 אולי",
   "kite:2026-12-24": "✅",
   "kite:2026-12-25": "🤔 אולי",
-  "boat_fishing:2026-12-25": "✅",
   "boat_fishing:2026-12-26": "✅"
  }
 }
