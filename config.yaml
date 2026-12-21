@@ -55,7 +55,7 @@ spots:
     shore_facing_deg: 270
     activities: [kite]
     overrides:
-      kite: {forbid_offshore: false, require_offshore: true, wave_max_m: 0.6}   # rare combo: strong easterly + flat sea
+      kite: {forbid_offshore: false, require_offshore: true, wave_max_m: 1.0}   # easterlies only; offshore wind flattens the sea near shore, model wave point is ~15 km out (20/12/2026: 0.6 -> 1.0)
 
 models:
   wind: [ecmwf_ifs025, icon_seamless, gfs_seamless, ukmo_seamless, meteofrance_seamless]
