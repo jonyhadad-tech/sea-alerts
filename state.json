@@ -1,5 +1,5 @@
 {
- "morning": "2026-12-19",
+ "morning": "2026-12-21",
  "days": {
   "kite:2026-12-21": "✅",
   "boat_fishing:2026-12-21": "🤔 אולי",
@@ -12,9 +12,8 @@
   "boat_fishing:2026-12-23": "✅",
   "boat_fishing:2026-12-24": "✅",
   "spearfishing:2026-12-24": "✅",
-  "kite:2026-12-25": "✅",
-  "spearfishing:2026-12-25": "✅",
   "boat_fishing:2026-12-25": "✅",
-  "boat_fishing:2026-12-27": "✅"
+  "kite:2026-12-25": "✅",
+  "spearfishing:2026-12-25": "✅"
  }
 }
