@@ -1,6 +1,6 @@
 {
  "method": "windy-bias-v11",
- "updated": "2026-12-22T03:07",
+ "updated": "2026-12-22T23:45",
  "period": [
   "2026-09-22",
   "2026-12-21"
@@ -28,8 +28,8 @@
    "a": 1.0,
    "b": 3.95,
    "mae_raw": 4.86,
-   "mae": 3.03,
-   "mae_windy": 3.03,
+   "mae": 3.04,
+   "mae_windy": 3.04,
    "kite_hits": "26/89",
    "kite_alarms_ok": "32/37",
    "n": 603,
