@@ -1,9 +1,9 @@
 {
  "method": "windy-bias-v11",
- "updated": "2026-12-23T20:58",
+ "updated": "2026-12-24T17:55",
  "period": [
-  "2026-09-23",
-  "2026-12-22"
+  "2026-09-24",
+  "2026-12-23"
  ],
  "stations": [
   {
@@ -26,57 +26,57 @@
  "models": {
   "ecmwf_ifs025": {
    "a": 1.0,
-   "b": 3.86,
-   "mae_raw": 4.81,
-   "mae": 3.05,
-   "mae_windy": 3.05,
+   "b": 3.8,
+   "mae_raw": 4.79,
+   "mae": 3.07,
+   "mae_windy": 3.07,
    "kite_hits": "26/89",
    "kite_alarms_ok": "31/36",
-   "n": 611,
-   "w": 0.84
+   "n": 615,
+   "w": 0.83
   },
   "icon_seamless": {
    "a": 1.0,
-   "b": 5.24,
-   "mae_raw": 5.77,
+   "b": 5.25,
+   "mae_raw": 5.81,
    "mae": 2.27,
    "mae_windy": 2.27,
    "kite_hits": "18/89",
    "kite_alarms_ok": "20/23",
-   "n": 565,
+   "n": 566,
    "w": 1.52
   },
   "gfs_seamless": {
    "a": 1.0,
-   "b": 0.96,
-   "mae_raw": 3.01,
-   "mae": 2.93,
-   "mae_windy": 2.93,
+   "b": 0.95,
+   "mae_raw": 3.02,
+   "mae": 2.94,
+   "mae_windy": 2.94,
    "kite_hits": "37/89",
    "kite_alarms_ok": "43/53",
-   "n": 744,
+   "n": 747,
    "w": 0.91
   },
   "ukmo_seamless": {
    "a": 1.0,
-   "b": 2.82,
+   "b": 2.83,
    "mae_raw": 3.83,
    "mae": 2.83,
    "mae_windy": 2.83,
    "kite_hits": "31/89",
    "kite_alarms_ok": "40/47",
-   "n": 637,
+   "n": 638,
    "w": 0.98
   },
   "meteofrance_seamless": {
    "a": 1.0,
-   "b": 1.11,
-   "mae_raw": 3.34,
+   "b": 1.07,
+   "mae_raw": 3.33,
    "mae": 3.21,
    "mae_windy": 3.21,
    "kite_hits": "42/89",
-   "kite_alarms_ok": "46/50",
-   "n": 736,
+   "kite_alarms_ok": "46/49",
+   "n": 740,
    "w": 0.76
   }
  },
@@ -91,13 +91,13 @@
   "rule": "rain",
   "threshold": 0.1,
   "gusty_factor": 1.4,
-  "n_windy": 147,
-  "n_gusty": 60,
+  "n_windy": 148,
+  "n_gusty": 61,
   "base_rate": 0.41,
-  "recall": "31/60",
+  "recall": "31/61",
   "precision": "31/44",
-  "lift": 1.73,
-  "f05": 0.66
+  "lift": 1.71,
+  "f05": 0.65
  },
  "sessions": [
   {
@@ -239,8 +239,8 @@
     "floor": 15,
     "min_h": 2,
     "kite": 12,
-    "kiteable": 17,
-    "alerts": 26,
+    "kiteable": 16,
+    "alerts": 25,
     "false": 9
    },
    {
@@ -249,8 +249,8 @@
     "floor": 16,
     "min_h": 2,
     "kite": 12,
-    "kiteable": 17,
-    "alerts": 26,
+    "kiteable": 16,
+    "alerts": 25,
     "false": 9
    },
    {
@@ -259,8 +259,8 @@
     "floor": 17,
     "min_h": 2,
     "kite": 12,
-    "kiteable": 17,
-    "alerts": 26,
+    "kiteable": 16,
+    "alerts": 25,
     "false": 9
    },
    {
