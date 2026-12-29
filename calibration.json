@@ -1,9 +1,9 @@
 {
  "method": "windy-bias-v11",
- "updated": "2026-12-28T06:03",
+ "updated": "2026-12-29T03:54",
  "period": [
-  "2026-09-28",
-  "2026-12-27"
+  "2026-09-29",
+  "2026-12-28"
  ],
  "stations": [
   {
@@ -26,78 +26,78 @@
  "models": {
   "ecmwf_ifs025": {
    "a": 1.0,
-   "b": 3.89,
-   "mae_raw": 4.82,
-   "mae": 3.11,
-   "mae_windy": 3.11,
-   "kite_hits": "26/89",
-   "kite_alarms_ok": "31/37",
-   "n": 604,
-   "w": 0.82
+   "b": 3.96,
+   "mae_raw": 4.88,
+   "mae": 3.16,
+   "mae_windy": 3.16,
+   "kite_hits": "29/97",
+   "kite_alarms_ok": "39/48",
+   "n": 615,
+   "w": 0.81
   },
   "icon_seamless": {
    "a": 1.0,
-   "b": 5.53,
-   "mae_raw": 5.94,
+   "b": 5.66,
+   "mae_raw": 6.02,
    "mae": 2.26,
    "mae_windy": 2.26,
-   "kite_hits": "22/89",
-   "kite_alarms_ok": "26/30",
-   "n": 554,
-   "w": 1.56
+   "kite_hits": "26/97",
+   "kite_alarms_ok": "30/35",
+   "n": 562,
+   "w": 1.59
   },
   "gfs_seamless": {
    "a": 1.0,
    "b": 0.97,
-   "mae_raw": 3.07,
-   "mae": 2.98,
-   "mae_windy": 2.98,
-   "kite_hits": "37/89",
-   "kite_alarms_ok": "43/53",
-   "n": 733,
-   "w": 0.9
+   "mae_raw": 3.1,
+   "mae": 3.02,
+   "mae_windy": 3.02,
+   "kite_hits": "45/97",
+   "kite_alarms_ok": "56/72",
+   "n": 742,
+   "w": 0.89
   },
   "ukmo_seamless": {
    "a": 1.0,
    "b": 2.9,
-   "mae_raw": 3.88,
-   "mae": 2.85,
-   "mae_windy": 2.85,
-   "kite_hits": "31/89",
-   "kite_alarms_ok": "40/47",
-   "n": 625,
-   "w": 0.98
+   "mae_raw": 3.89,
+   "mae": 2.89,
+   "mae_windy": 2.89,
+   "kite_hits": "38/97",
+   "kite_alarms_ok": "52/65",
+   "n": 636,
+   "w": 0.97
   },
   "meteofrance_seamless": {
    "a": 1.0,
-   "b": 1.09,
-   "mae_raw": 3.4,
-   "mae": 3.28,
-   "mae_windy": 3.28,
-   "kite_hits": "42/89",
-   "kite_alarms_ok": "46/51",
-   "n": 725,
-   "w": 0.74
+   "b": 1.03,
+   "mae_raw": 3.43,
+   "mae": 3.33,
+   "mae_windy": 3.33,
+   "kite_hits": "49/97",
+   "kite_alarms_ok": "57/69",
+   "n": 736,
+   "w": 0.73
   }
  },
  "kite_boost": {
   "kn": 3.5,
-  "recall": "68/89",
-  "precision": "103/211",
-  "f2": 0.69,
-  "n_windy": 89
+  "recall": "76/97",
+  "precision": "116/229",
+  "f2": 0.71,
+  "n_windy": 97
  },
  "gust": {
   "rule": "rain",
   "threshold": 0.1,
   "gusty_factor": 1.4,
-  "n_windy": 146,
-  "n_gusty": 61,
-  "base_rate": 0.42,
-  "recall": "31/61",
-  "precision": "31/44",
-  "lift": 1.69,
-  "f05": 0.65
+  "n_windy": 159,
+  "n_gusty": 74,
+  "base_rate": 0.47,
+  "recall": "44/74",
+  "precision": "44/57",
+  "lift": 1.66,
+  "f05": 0.73
  },
  "sessions": [
   {
@@ -123,8 +123,8 @@
  ],
  "backtest": {
   "days": 91,
-  "kite_days": 13,
-  "kiteable_days": 21,
+  "kite_days": 14,
+  "kiteable_days": 22,
   "kite_dates": [
    "2026-10-08",
    "2026-10-09",
@@ -138,7 +138,8 @@
    "2026-12-03",
    "2026-12-07",
    "2026-12-08",
-   "2026-12-17"
+   "2026-12-17",
+   "2026-12-28"
   ],
   "kiteable_dates": [
    "2026-10-07",
@@ -153,83 +154,83 @@
   "catch_all": [
    {
     "pts": "stations",
+    "boost": 2.0,
+    "floor": 15,
+    "min_h": 3,
+    "kite": 14,
+    "kiteable": 17,
+    "alerts": 28,
+    "false": 11
+   },
+   {
+    "pts": "stations",
+    "boost": 3.0,
+    "floor": 16,
+    "min_h": 3,
+    "kite": 14,
+    "kiteable": 17,
+    "alerts": 28,
+    "false": 11
+   },
+   {
+    "pts": "stations",
+    "boost": 4.0,
+    "floor": 17,
+    "min_h": 3,
+    "kite": 14,
+    "kiteable": 17,
+    "alerts": 28,
+    "false": 11
+   },
+   {
+    "pts": "stations",
     "boost": 2.5,
     "floor": 15,
     "min_h": 3,
-    "kite": 13,
-    "kiteable": 18,
+    "kite": 14,
+    "kiteable": 19,
     "alerts": 31,
-    "false": 13
+    "false": 12
    },
    {
     "pts": "stations",
     "boost": 3.5,
     "floor": 16,
     "min_h": 3,
-    "kite": 13,
-    "kiteable": 18,
+    "kite": 14,
+    "kiteable": 19,
     "alerts": 31,
-    "false": 13
+    "false": 12
    },
    {
     "pts": "stations",
     "boost": 4.5,
     "floor": 17,
     "min_h": 3,
-    "kite": 13,
-    "kiteable": 18,
+    "kite": 14,
+    "kiteable": 19,
     "alerts": 31,
-    "false": 13
+    "false": 12
    },
    {
     "pts": "all",
     "boost": 2.0,
     "floor": 15,
-    "min_h": 2,
-    "kite": 13,
-    "kiteable": 18,
-    "alerts": 32,
-    "false": 14
-   },
-   {
-    "pts": "all",
-    "boost": 2.5,
-    "floor": 15,
     "min_h": 3,
-    "kite": 13,
+    "kite": 14,
     "kiteable": 18,
-    "alerts": 32,
-    "false": 14
+    "alerts": 30,
+    "false": 12
    },
    {
     "pts": "all",
     "boost": 3.0,
     "floor": 16,
-    "min_h": 2,
-    "kite": 13,
-    "kiteable": 18,
-    "alerts": 32,
-    "false": 14
-   },
-   {
-    "pts": "all",
-    "boost": 3.5,
-    "floor": 16,
     "min_h": 3,
-    "kite": 13,
+    "kite": 14,
     "kiteable": 18,
-    "alerts": 32,
-    "false": 14
-   },
-   {
-    "pts": "all",
-    "boost": 4.0,
-    "floor": 17,
-    "min_h": 2,
-    "kite": 13,
-    "kiteable": 18,
-    "alerts": 32,
-    "false": 14
+    "alerts": 30,
+    "false": 12
    }
   ],
   "miss_one": [
@@ -238,40 +239,40 @@
     "boost": 1.5,
     "floor": 15,
     "min_h": 2,
-    "kite": 12,
-    "kiteable": 16,
+    "kite": 13,
+    "kiteable": 17,
     "alerts": 26,
-    "false": 10
+    "false": 9
    },
    {
     "pts": "all",
     "boost": 2.5,
     "floor": 16,
     "min_h": 2,
-    "kite": 12,
-    "kiteable": 16,
+    "kite": 13,
+    "kiteable": 17,
     "alerts": 26,
-    "false": 10
+    "false": 9
    },
    {
     "pts": "all",
     "boost": 3.5,
     "floor": 17,
     "min_h": 2,
-    "kite": 12,
-    "kiteable": 16,
+    "kite": 13,
+    "kiteable": 17,
     "alerts": 26,
-    "false": 10
+    "false": 9
    },
    {
     "pts": "stations",
     "boost": 1.5,
     "floor": 15,
     "min_h": 2,
-    "kite": 12,
-    "kiteable": 15,
+    "kite": 13,
+    "kiteable": 16,
     "alerts": 25,
-    "false": 10
+    "false": 9
    }
   ],
   "now": [
@@ -280,10 +281,10 @@
     "boost": 3.5,
     "floor": 17,
     "min_h": 3,
-    "kite": 10,
-    "kiteable": 13,
+    "kite": 11,
+    "kiteable": 14,
     "alerts": 22,
-    "false": 9
+    "false": 8
    }
   ]
  }
