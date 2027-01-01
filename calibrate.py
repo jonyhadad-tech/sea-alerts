@@ -347,16 +347,27 @@ def summary(calib: dict) -> str:
     return "\n".join(lines)
 
 
-def latest_reading(token: str, sid: int, ch: int, now: datetime) -> float | None:
-    """Mean wind (kn) of the last 30 minutes at a station, or None."""
-    q = urllib.parse.urlencode({"from": f"{now:%Y/%m/%d}", "to": f"{now:%Y/%m/%d}"})
+def latest_reading(token: str, sid: int, ch: int, now: datetime, max_age_min: int = 90) -> float | None:
+    """Mean wind (kn) of the station's last 30 minutes of data, or None if nothing recent enough.
+
+    `now` is local clock time (naive). IMS "to" is exclusive, so from=to returns an empty body:
+    always ask until tomorrow.
+    """
+    q = urllib.parse.urlencode({"from": f"{now:%Y/%m/%d}", "to": f"{now + timedelta(days=1):%Y/%m/%d}"})
     data = _json(f"{IMS}/stations/{sid}/data/{ch}?{q}", {"Authorization": f"ApiToken {token}"})
     vals = []
-    for rec in (data.get("data", []) if isinstance(data, dict) else [])[-3:]:
+    for rec in data.get("data", []) if isinstance(data, dict) else []:
+        t = datetime.fromisoformat(rec["datetime"])
+        t = (t if t.tzinfo else t.replace(tzinfo=IST)).astimezone(LOCAL).replace(tzinfo=None)
         for c in rec.get("channels", []):
             if c.get("valid", True) and c.get("value") is not None:
-                vals.append(c["value"] * MS_TO_KN)
-    return statistics.fmean(vals) if vals else None
+                vals.append((t, c["value"] * MS_TO_KN))
+    if not vals:
+        return None
+    newest = max(t for t, _ in vals)
+    if now - newest > timedelta(minutes=max_age_min):   # stale station: never call it "now"
+        return None
+    return statistics.fmean(v for t, v in vals if newest - t < timedelta(minutes=30))
 
 
 # ---------- day-level backtest of the kite alert, refreshed with every calibration ----------

@@ -1,0 +1,20 @@
+name: diag
+on: {push: {branches: [claude/live-wind-check]}}
+permissions: {contents: read, actions: read}
+jobs:
+  d:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: {python-version: "3.12"}
+      - run: pip install -r requirements.txt
+      - run: python -u diag.py
+        env: {IMS_TOKEN: "${{ secrets.IMSTOKEN }}"}
+      - name: full dry run (no NTFY_TOPIC, nothing saved)
+        run: python -u sea_alerts.py
+        env: {IMS_TOKEN: "${{ secrets.IMSTOKEN }}"}
+      - name: failure-step query
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: gh api "repos/$GITHUB_REPOSITORY/actions/workflows/forecast.yml/runs?status=completed&per_page=2" --jq '[.workflow_runs[].conclusion] | map(. != "success") | join(",")'

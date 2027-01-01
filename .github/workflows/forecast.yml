@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: write
+  actions: read        # lets the failure step look at the previous run
 
 concurrency:            # never two runs pushing at once
   group: forecast
@@ -17,8 +18,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
@@ -34,3 +35,15 @@ jobs:
           if [ -f calibration.json ]; then git add calibration.json; fi
           git diff --cached --quiet || git commit -m "forecast update"
           git push
+      - name: Push an alert if two runs in a row failed
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: |
+          prev=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/forecast.yml/runs?status=completed&per_page=2" --jq '[.workflow_runs[].conclusion] | map(. != "success") | join(",")')
+          echo "previous runs failed: $prev"
+          # exactly the 2nd failure in a row: one push per outage
+          if [ "$prev" = "true,false" ]; then
+            curl -fsS -H "Tags: warning" -d "⚠️ תקלה במערכת התחזיות: שתי ריצות ברצף נכשלו. היומן וההתראות לא מתעדכנים." "https://ntfy.sh/$NTFY_TOPIC"
+          fi
