@@ -1,9 +1,9 @@
 {
  "method": "windy-bias-v11",
- "updated": "2026-12-31T20:53",
+ "updated": "2027-01-01T17:54",
  "period": [
-  "2026-10-01",
-  "2026-12-30"
+  "2026-10-02",
+  "2026-12-31"
  ],
  "stations": [
   {
@@ -26,64 +26,64 @@
  "models": {
   "ecmwf_ifs025": {
    "a": 1.0,
-   "b": 4.13,
-   "mae_raw": 4.91,
-   "mae": 3.17,
-   "mae_windy": 3.17,
+   "b": 4.17,
+   "mae_raw": 4.93,
+   "mae": 3.18,
+   "mae_windy": 3.18,
    "kite_hits": "32/97",
    "kite_alarms_ok": "45/58",
-   "n": 619,
+   "n": 616,
    "w": 0.81
   },
   "icon_seamless": {
    "a": 1.0,
-   "b": 5.74,
-   "mae_raw": 6.11,
+   "b": 5.78,
+   "mae_raw": 6.12,
    "mae": 2.24,
    "mae_windy": 2.24,
    "kite_hits": "27/97",
    "kite_alarms_ok": "31/37",
-   "n": 565,
-   "w": 1.62
+   "n": 562,
+   "w": 1.63
   },
   "gfs_seamless": {
    "a": 1.0,
-   "b": 1.05,
-   "mae_raw": 3.15,
-   "mae": 3.05,
-   "mae_windy": 3.05,
+   "b": 1.13,
+   "mae_raw": 3.19,
+   "mae": 3.06,
+   "mae_windy": 3.06,
    "kite_hits": "45/97",
-   "kite_alarms_ok": "57/74",
-   "n": 742,
-   "w": 0.88
+   "kite_alarms_ok": "57/77",
+   "n": 727,
+   "w": 0.87
   },
   "ukmo_seamless": {
    "a": 1.0,
-   "b": 2.96,
-   "mae_raw": 3.93,
+   "b": 2.98,
+   "mae_raw": 3.95,
    "mae": 2.89,
    "mae_windy": 2.89,
    "kite_hits": "38/97",
    "kite_alarms_ok": "52/65",
-   "n": 638,
-   "w": 0.97
+   "n": 634,
+   "w": 0.98
   },
   "meteofrance_seamless": {
    "a": 1.0,
    "b": 1.02,
    "mae_raw": 3.47,
-   "mae": 3.37,
-   "mae_windy": 3.37,
+   "mae": 3.38,
+   "mae_windy": 3.38,
    "kite_hits": "49/97",
    "kite_alarms_ok": "57/69",
-   "n": 743,
-   "w": 0.72
+   "n": 739,
+   "w": 0.71
   }
  },
  "kite_boost": {
-  "kn": 4.0,
-  "recall": "82/97",
-  "precision": "124/282",
+  "kn": 3.5,
+  "recall": "76/97",
+  "precision": "114/216",
   "f2": 0.71,
   "n_windy": 97
  },
@@ -219,8 +219,8 @@
     "min_h": 2,
     "kite": 14,
     "kiteable": 19,
-    "alerts": 32,
-    "false": 13
+    "alerts": 31,
+    "false": 12
    },
    {
     "pts": "stations",
@@ -229,8 +229,8 @@
     "min_h": 3,
     "kite": 14,
     "kiteable": 19,
-    "alerts": 32,
-    "false": 13
+    "alerts": 31,
+    "false": 12
    }
   ],
   "miss_one": [
@@ -278,13 +278,13 @@
   "now": [
    {
     "pts": "all",
-    "boost": 4.0,
+    "boost": 3.5,
     "floor": 17,
     "min_h": 3,
-    "kite": 14,
-    "kiteable": 18,
-    "alerts": 29,
-    "false": 11
+    "kite": 12,
+    "kiteable": 15,
+    "alerts": 24,
+    "false": 9
    }
   ]
  }
