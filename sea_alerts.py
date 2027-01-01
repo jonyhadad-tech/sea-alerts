@@ -548,6 +548,17 @@ def wind_holds(hours: list[Hour], now: datetime, sun: dict, need_h: float, trave
     return None
 
 
+def track_live_health(state: dict, ok: bool, limit: int):
+    """One push when every station reading has failed `limit` checks in a row (about a day); silent otherwise."""
+    if ok:
+        state.pop("live_fails", None)
+        return
+    state["live_fails"] = state.get("live_fails", 0) + 1
+    print(f"::warning::no station reading, {state['live_fails']} checks in a row")
+    if state["live_fails"] == limit:
+        notify("⚠️ תקלה במערכת: אין מדידות רוח מהתחנות כבר כיממה, ולכן \"🔴 רוח עכשיו\" לא עובד. התחזית ממשיכה כרגיל.")
+
+
 def live_check(windows: list[Window], state: dict, now: datetime, sun: dict | None,
                hours: list[Hour] | None = None, live_cfg: dict | None = None) -> str | None:
     """Alert once per day when a station measures kite wind now AND it should last long enough to go."""
@@ -559,7 +570,7 @@ def live_check(windows: list[Window], state: dict, now: datetime, sun: dict | No
     if state.get("live", "").startswith(f"{now:%Y-%m-%d}"):
         return None
     import calibrate
-    best = None
+    best, read_ok = None, False
     for st in stations:
         if "ch" not in st:
             continue
@@ -568,9 +579,11 @@ def live_check(windows: list[Window], state: dict, now: datetime, sun: dict | No
         except Exception as e:  # noqa: BLE001
             print(f"[live skipped] {st['station']}: {e}")
             continue
-        print(f"[live] {st['station']}: {v and round(v, 1)} kn")
+        print(f"[live] {st['station']}: {'no recent data' if v is None else f'{v:.1f} kn'}")
+        read_ok = read_ok or v is not None
         if v is not None and (best is None or v > best[0]):
             best = (v, st["station"])
+    track_live_health(state, read_ok, live_cfg.get("fail_alert_after", 4))
     if not best or best[0] < live_cfg.get("min_kn", 15):
         return None
     until = wind_holds(hours or [], now, sun, live_cfg.get("session_hours", 2),
