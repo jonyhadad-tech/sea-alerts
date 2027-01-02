@@ -1,9 +1,9 @@
 {
  "method": "windy-bias-v11",
- "updated": "2027-01-01T17:54",
+ "updated": "2027-01-02T14:54",
  "period": [
-  "2026-10-02",
-  "2026-12-31"
+  "2026-10-03",
+  "2027-01-01"
  ],
  "stations": [
   {
@@ -26,78 +26,78 @@
  "models": {
   "ecmwf_ifs025": {
    "a": 1.0,
-   "b": 4.17,
-   "mae_raw": 4.93,
+   "b": 4.23,
+   "mae_raw": 4.98,
    "mae": 3.18,
    "mae_windy": 3.18,
-   "kite_hits": "32/97",
-   "kite_alarms_ok": "45/58",
-   "n": 616,
+   "kite_hits": "33/97",
+   "kite_alarms_ok": "47/64",
+   "n": 606,
    "w": 0.81
   },
   "icon_seamless": {
    "a": 1.0,
-   "b": 5.78,
-   "mae_raw": 6.12,
-   "mae": 2.24,
-   "mae_windy": 2.24,
-   "kite_hits": "27/97",
-   "kite_alarms_ok": "31/37",
-   "n": 562,
-   "w": 1.63
+   "b": 5.87,
+   "mae_raw": 6.18,
+   "mae": 2.22,
+   "mae_windy": 2.22,
+   "kite_hits": "31/97",
+   "kite_alarms_ok": "35/41",
+   "n": 553,
+   "w": 1.65
   },
   "gfs_seamless": {
    "a": 1.0,
-   "b": 1.13,
-   "mae_raw": 3.19,
-   "mae": 3.06,
-   "mae_windy": 3.06,
+   "b": 1.15,
+   "mae_raw": 3.22,
+   "mae": 3.08,
+   "mae_windy": 3.08,
    "kite_hits": "45/97",
    "kite_alarms_ok": "57/77",
-   "n": 727,
-   "w": 0.87
+   "n": 711,
+   "w": 0.86
   },
   "ukmo_seamless": {
    "a": 1.0,
-   "b": 2.98,
-   "mae_raw": 3.95,
-   "mae": 2.89,
-   "mae_windy": 2.89,
+   "b": 3.02,
+   "mae_raw": 3.99,
+   "mae": 2.9,
+   "mae_windy": 2.9,
    "kite_hits": "38/97",
-   "kite_alarms_ok": "52/65",
-   "n": 634,
-   "w": 0.98
+   "kite_alarms_ok": "52/66",
+   "n": 623,
+   "w": 0.97
   },
   "meteofrance_seamless": {
    "a": 1.0,
-   "b": 1.02,
-   "mae_raw": 3.47,
-   "mae": 3.38,
-   "mae_windy": 3.38,
+   "b": 1.03,
+   "mae_raw": 3.49,
+   "mae": 3.39,
+   "mae_windy": 3.39,
    "kite_hits": "49/97",
    "kite_alarms_ok": "57/69",
-   "n": 739,
+   "n": 724,
    "w": 0.71
   }
  },
  "kite_boost": {
   "kn": 3.5,
-  "recall": "76/97",
-  "precision": "114/216",
-  "f2": 0.71,
+  "recall": "80/97",
+  "precision": "119/228",
+  "f2": 0.74,
   "n_windy": 97
  },
  "gust": {
   "rule": "rain",
   "threshold": 0.1,
   "gusty_factor": 1.4,
-  "n_windy": 159,
-  "n_gusty": 74,
-  "base_rate": 0.47,
-  "recall": "44/74",
-  "precision": "44/57",
+  "n_windy": 158,
+  "n_gusty": 73,
+  "base_rate": 0.46,
+  "recall": "43/73",
+  "precision": "43/56",
   "lift": 1.66,
-  "f05": 0.73
+  "f05": 0.72
  },
  "sessions": [
   {
@@ -159,8 +159,8 @@
     "min_h": 3,
     "kite": 14,
     "kiteable": 17,
-    "alerts": 27,
-    "false": 10
+    "alerts": 26,
+    "false": 9
    },
    {
     "pts": "stations",
@@ -169,8 +169,8 @@
     "min_h": 3,
     "kite": 14,
     "kiteable": 17,
-    "alerts": 27,
-    "false": 10
+    "alerts": 26,
+    "false": 9
    },
    {
     "pts": "stations",
@@ -179,8 +179,8 @@
     "min_h": 3,
     "kite": 14,
     "kiteable": 17,
-    "alerts": 27,
-    "false": 10
+    "alerts": 26,
+    "false": 9
    },
    {
     "pts": "all",
@@ -189,8 +189,8 @@
     "min_h": 3,
     "kite": 14,
     "kiteable": 18,
-    "alerts": 29,
-    "false": 11
+    "alerts": 28,
+    "false": 10
    },
    {
     "pts": "all",
@@ -199,8 +199,8 @@
     "min_h": 3,
     "kite": 14,
     "kiteable": 18,
-    "alerts": 29,
-    "false": 11
+    "alerts": 28,
+    "false": 10
    },
    {
     "pts": "all",
@@ -209,14 +209,14 @@
     "min_h": 3,
     "kite": 14,
     "kiteable": 18,
-    "alerts": 29,
-    "false": 11
+    "alerts": 28,
+    "false": 10
    },
    {
     "pts": "stations",
-    "boost": 2.0,
+    "boost": 2.5,
     "floor": 15,
-    "min_h": 2,
+    "min_h": 3,
     "kite": 14,
     "kiteable": 19,
     "alerts": 31,
@@ -224,8 +224,8 @@
    },
    {
     "pts": "stations",
-    "boost": 2.5,
-    "floor": 15,
+    "boost": 3.5,
+    "floor": 16,
     "min_h": 3,
     "kite": 14,
     "kiteable": 19,
@@ -241,8 +241,8 @@
     "min_h": 2,
     "kite": 13,
     "kiteable": 16,
-    "alerts": 22,
-    "false": 6
+    "alerts": 24,
+    "false": 8
    },
    {
     "pts": "all",
@@ -251,8 +251,8 @@
     "min_h": 2,
     "kite": 13,
     "kiteable": 16,
-    "alerts": 22,
-    "false": 6
+    "alerts": 24,
+    "false": 8
    },
    {
     "pts": "all",
@@ -261,8 +261,8 @@
     "min_h": 2,
     "kite": 13,
     "kiteable": 16,
-    "alerts": 22,
-    "false": 6
+    "alerts": 24,
+    "false": 8
    },
    {
     "pts": "all",
